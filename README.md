@@ -64,7 +64,7 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
 ## Pieces
 
 - `server.js`: the web app (Node, no dependencies). Own password in `auth.json`, set on the
-  first visit. Bound to `127.0.0.1` and the tailnet address only.
+  first visit and changed from ⋯ > Change password. Bound to `127.0.0.1` and the tailnet address only.
 - `bin/sift.py`: the engine. It builds the queue and carries out decisions. Classification is
   `bin/flac_migrate.py`'s `build_plan()`, the same code the migration used.
 - `~/.local/state/sift/`: `queue.json`, `bin.json`, `overrides.json`, `history.json` (what left
@@ -174,8 +174,10 @@ from the four music folders (symlinks resolved first).
 Nothing moves unless both drives it touches are mounted: an unmounted drive's mount point is
 an ordinary folder on the root disk. Library health measures one album at a time under the
 same lock as decisions, so it never has files open that a decision is moving. Wrong passwords,
-at sign-in or when emptying the bin, share one lockout: 10 in 5 minutes. **Sign out** ends
-every session, on every device. Engine output shown in the page has its paths replaced with
+at sign-in, when emptying the bin or when changing the password, share one lockout: 10 in 5
+minutes. **Sign out** ends every session, on every device. **Change password** (in the ⋯ menu)
+asks for the current one, writes a new salt and hash into `auth.json` (keeping the secret) and
+raises its `gen`, which signs every other device out; the one that changed it stays signed in. Engine output shown in the page has its paths replaced with
 `…`; the full text is in `audit.log`. Requests for any host name other than Sift's own
 addresses are refused.
 

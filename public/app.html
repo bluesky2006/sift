@@ -22,6 +22,7 @@
           <a href="#/history" class="ghost" data-icon="undo">History</a>
           <a href="#/bin" class="ghost" data-icon="trash"><span id="binlink">Bin</span></a>
           <button id="paths" class="ghost" data-icon="folder">Show file paths</button>
+          <button id="changepw" class="ghost" data-icon="key">Change password</button>
           <button id="logout" class="ghost" data-icon="out">Sign out</button>
         </div>
       </div>
@@ -77,6 +78,20 @@
       <div class="dbuttons">
         <button type="button" id="dcancel" class="ghost">Cancel</button>
         <button value="ok" id="dok" class="primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="pwdialog" aria-labelledby="pwtitle">
+    <form id="pwform">
+      <h3 id="pwtitle">Change password</h3>
+      <p>Every other device will be signed out. This one stays signed in.</p>
+      <input type="password" id="pwcurrent" placeholder="Current password" aria-label="Current password" autocomplete="current-password" required>
+      <input type="password" id="pwnew" placeholder="New password (12 characters or more)" aria-label="New password" autocomplete="new-password" minlength="12" required>
+      <input type="password" id="pwrepeat" placeholder="Repeat new password" aria-label="Repeat new password" autocomplete="new-password" minlength="12" required>
+      <p class="error" id="pwerror" role="alert" hidden></p>
+      <div class="dbuttons">
+        <button type="button" id="pwcancel" class="ghost">Cancel</button>
+        <button type="submit" id="pwsave" class="primary">Save</button>
       </div>
     </form>
   </dialog>

@@ -482,6 +482,27 @@ async function handle(req, res) {
 
   if (p === '/api/csrf') return json(res, 200, { csrf: auth.csrfFor(sid, a) });
 
+  if (p === '/api/auth/password' && req.method === 'POST') {
+    // a new password: CSRF, then the current one through the sign-in lockout, so a stolen
+    // session can't guess it. Every other device is signed out; this one gets a fresh session.
+    if (!auth.validCsrf(req.headers['x-csrf'], sid, a)) return json(res, 403, { error: 'bad csrf token' });
+    const body = await readBody(req);
+    if (typeof body.password !== 'string' || body.password.length < 12) {
+      return json(res, 400, { error: 'password must be at least 12 characters' });
+    }
+    if (!auth.startAttempt(req.socket.remoteAddress)) return json(res, 429, { error: 'too many attempts, wait 5 minutes' });
+    await new Promise((r) => setTimeout(r, 500));
+    if (typeof body.current !== 'string' || !auth.verifyPassword(body.current, a)) {
+      audit({ event: 'password-change-failed', ip: req.socket.remoteAddress });
+      return json(res, 401, { error: 'wrong current password' });
+    }
+    auth.clearFailures(req.socket.remoteAddress);
+    const changed = await auth.changePassword(body.password);
+    if (!changed) return json(res, 409, { error: 'no password is set' });
+    audit({ event: 'password-changed', ip: req.socket.remoteAddress });
+    return json(res, 200, { ok: true }, { 'Set-Cookie': cookie(auth.makeSession(changed)) });
+  }
+
   if (p === '/api/state' && req.method === 'GET') {
     const q = await readState('queue.json', { items: [] });
     const b = await readState('bin.json', { entries: [] });

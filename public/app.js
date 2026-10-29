@@ -105,6 +105,7 @@ const ICONS = {
   undo: 'M3 7v6h6M21 17a9 9 0 0 0-15-6.7L3 13',
   dots: 'M6 12h.01M12 12h.01M18 12h.01',
   clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
+  key: 'M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4',
   out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
   up: 'M12 19V5M5 12l7-7 7 7',
   down: 'M12 5v14M19 12l-7 7-7-7',
@@ -1659,7 +1660,7 @@ $('pnext').onclick = () => keyRows(1);
 document.addEventListener('keydown', (ev) => {
   if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
   // a focused checkbox or seek bar (just clicked) shouldn't swallow the shortcuts; text fields should
-  if (ev.target.closest('textarea, select, input:not([type=checkbox]):not([type=range])') || $('dialog').open) return;
+  if (ev.target.closest('textarea, select, input:not([type=checkbox]):not([type=range])') || $('dialog').open || $('pwdialog').open) return;
   if (ev.key === '?') { ev.preventDefault(); $('keys').showModal(); return; }
   if ($('keys').open) return;
   const onAlbum = !!album;
@@ -1712,7 +1713,7 @@ window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0); mode = 'view'; album = null; artTarget = null; route();
 });
 $('check').onclick = () => run('/api/check', {});
-// History and Sign out live behind the ⋯ menu; anything outside it, or Esc, closes it
+// History, Change password and Sign out live behind the ⋯ menu; anything outside it, or Esc, closes it
 const menu = (open) => {
   $('menupop').hidden = !open;
   $('more').setAttribute('aria-expanded', String(open));
@@ -1728,6 +1729,36 @@ $('paths').onclick = () => {
   localStorage.setItem('sift-paths', showPaths ? 'on' : 'off');
   pathsLabel();
   if (location.hash.startsWith('#/album/')) route();
+};
+// a new password: the server signs every other device out and hands this one a fresh session,
+// whose CSRF token is a new one
+$('changepw').onclick = () => {
+  const d = $('pwdialog');
+  for (const id of ['pwcurrent', 'pwnew', 'pwrepeat']) $(id).value = '';
+  $('pwerror').hidden = true;
+  $('pwsave').disabled = false;
+  d.showModal();
+  $('pwcurrent').focus();
+};
+$('pwcancel').onclick = () => $('pwdialog').close();
+$('pwform').onsubmit = async (ev) => {
+  ev.preventDefault();
+  const fail = (text) => { $('pwerror').textContent = text; $('pwerror').hidden = false; };
+  if ($('pwnew').value !== $('pwrepeat').value) { fail("The two new passwords don't match."); $('pwrepeat').focus(); return; }
+  if ($('pwnew').value.length < 12) { fail('The new password must be at least 12 characters.'); $('pwnew').focus(); return; }
+  $('pwsave').disabled = true;
+  try {
+    const r = await fetch('/api/auth/password', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf || '' },
+      body: JSON.stringify({ current: $('pwcurrent').value, password: $('pwnew').value }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { fail(data.error ? data.error[0].toUpperCase() + data.error.slice(1) + '.' : `Failed (${r.status}).`); return; }
+    csrf = (await api('/api/csrf')).csrf;
+    $('pwdialog').close();
+    toast('Password changed. Other devices have been signed out.');
+  } catch { fail("Couldn't reach Sift."); }
+  finally { $('pwsave').disabled = false; }
 };
 $('logout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF': csrf || '' } }); location.href = '/'; };
 setInterval(() => {

@@ -142,7 +142,7 @@ try {
   check((await req('/api/auth/setup', { method: 'POST', body: { password: 'another-long-password' } })).status === 409, 'setup cannot run twice');
   check((await req('/api/auth/login', { method: 'POST', body: { password: 'wrong-password-here' } })).status === 401, 'wrong password refused');
   check((await req('/api/auth/login', { method: 'POST', body: { password: 'a-long-test-password' } })).status === 200, 'right password signs in');
-  const { csrf } = await (await req('/api/csrf')).json();
+  let { csrf } = await (await req('/api/csrf')).json();
 
   console.log('nothing private reaches the browser');
   const st = await (await req('/api/state')).text();
@@ -421,6 +421,37 @@ try {
     && (await req('/api/artwork/find-all', { method: 'POST', body: { ids: [1, 2] }, csrf })).status === 404, 'and ids that are not listed album ids are refused');
   check((await art(ART, 'image/png', Buffer.alloc(100, 1))).status === 202, 'a dropped picture is taken for a Missing artwork album too');
   await new Promise((res) => setTimeout(res, 1500));
+
+  console.log('change password');
+  {
+    const before = jar;
+    const authFile = path.join(T, 'auth.json');
+    const was = JSON.parse(fs.readFileSync(authFile, 'utf8'));
+    fs.writeFileSync(authFile, JSON.stringify({ ...was, extra: 'kept' }), { mode: 0o600 });
+    const change = (body, opts = {}) => req('/api/auth/password', { method: 'POST', body, csrf, ...opts });
+    jar = '';
+    check((await change({ current: 'a-long-test-password', password: 'a-new-long-password' })).status === 401, 'signed out, refused');
+    jar = before;
+    check((await change({ current: 'a-long-test-password', password: 'a-new-long-password' }, { csrf: null })).status === 403, 'no CSRF token, refused');
+    check((await change({ current: 'wrong-password-here', password: 'a-new-long-password' })).status === 401, 'wrong current password refused');
+    check((await change({ current: 'a-long-test-password', password: 'short' })).status === 400, 'too short refused');
+    check(JSON.parse(fs.readFileSync(authFile, 'utf8')).hash === was.hash, 'and none of those changed it');
+    const r = await change({ current: 'a-long-test-password', password: 'a-new-long-password' });
+    check(r.status === 200 && jar !== before && (await req('/api/state')).status === 200, 'changed, and a fresh cookie keeps this device signed in');
+    const now = JSON.parse(fs.readFileSync(authFile, 'utf8'));
+    check(now.secret === was.secret && now.extra === 'kept' && now.gen === 1 && now.hash !== was.hash
+      && (fs.statSync(authFile).mode & 0o777) === 0o600, 'every other field kept, gen raised, still 0600');
+    jar = before;
+    check((await req('/api/state')).status === 401, 'an older session is now refused');
+    jar = '';
+    check((await req('/api/auth/login', { method: 'POST', body: { password: 'a-long-test-password' } })).status === 401, 'the old password no longer signs in');
+    check((await req('/api/auth/login', { method: 'POST', body: { password: 'a-new-long-password' } })).status === 200, 'the new one does');
+    // back to the old password, so the rest of the run is unchanged
+    const c = (await (await req('/api/csrf')).json()).csrf;
+    check((await req('/api/auth/password', { method: 'POST', body: { current: 'a-new-long-password', password: 'a-long-test-password' }, csrf: c })).status === 200
+      && (await req('/api/state')).status === 200, 'and back again');
+  }
+  csrf = (await (await req('/api/csrf')).json()).csrf;
 
   console.log('sign out');
   const old = jar;
