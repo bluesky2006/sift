@@ -1,0 +1,618 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T20:30:19+00:00",
+  "title": "Design System: Sift",
+  "extensions": {
+    "colorMeta": {
+      "signal-violet": {
+        "role": "primary",
+        "displayName": "Signal Violet",
+        "canonical": "#5b4ce6",
+        "tonalRamp": [
+          "oklch(15% 0.097 280)",
+          "oklch(27% 0.175 280)",
+          "oklch(39% 0.222 280)",
+          "oklch(51% 0.222 280)",
+          "oklch(63% 0.222 280)",
+          "oklch(75% 0.222 280)",
+          "oklch(86% 0.155 280)",
+          "oklch(95% 0.097 280)"
+        ]
+      },
+      "signal-azure": {
+        "role": "primary",
+        "displayName": "Signal Azure",
+        "canonical": "#2f7bea",
+        "tonalRamp": [
+          "oklch(15% 0.080 258)",
+          "oklch(27% 0.144 258)",
+          "oklch(39% 0.184 258)",
+          "oklch(51% 0.184 258)",
+          "oklch(63% 0.184 258)",
+          "oklch(75% 0.184 258)",
+          "oklch(86% 0.128 258)",
+          "oklch(95% 0.080 258)"
+        ]
+      },
+      "signal-violet-dark": {
+        "role": "primary",
+        "displayName": "Signal Violet (dark)",
+        "canonical": "#8b7cff",
+        "tonalRamp": [
+          "oklch(15% 0.082 285)",
+          "oklch(27% 0.147 285)",
+          "oklch(39% 0.188 285)",
+          "oklch(51% 0.188 285)",
+          "oklch(63% 0.188 285)",
+          "oklch(75% 0.188 285)",
+          "oklch(86% 0.131 285)",
+          "oklch(95% 0.082 285)"
+        ]
+      },
+      "signal-azure-dark": {
+        "role": "primary",
+        "displayName": "Signal Azure (dark)",
+        "canonical": "#4f9bff",
+        "tonalRamp": [
+          "oklch(15% 0.072 256)",
+          "oklch(27% 0.130 256)",
+          "oklch(39% 0.166 256)",
+          "oklch(51% 0.166 256)",
+          "oklch(63% 0.166 256)",
+          "oklch(75% 0.166 256)",
+          "oklch(86% 0.116 256)",
+          "oklch(95% 0.072 256)"
+        ]
+      },
+      "master-violet": {
+        "role": "secondary",
+        "displayName": "Master Violet (FLAC)",
+        "canonical": "#7a55e8",
+        "tonalRamp": [
+          "oklch(15% 0.092 290)",
+          "oklch(27% 0.166 290)",
+          "oklch(39% 0.211 290)",
+          "oklch(51% 0.211 290)",
+          "oklch(63% 0.211 290)",
+          "oklch(75% 0.211 290)",
+          "oklch(86% 0.147 290)",
+          "oklch(95% 0.092 290)"
+        ]
+      },
+      "tape-amber": {
+        "role": "secondary",
+        "displayName": "Tape Amber (MP3)",
+        "canonical": "#d0851a",
+        "tonalRamp": [
+          "oklch(15% 0.062 68)",
+          "oklch(27% 0.111 68)",
+          "oklch(39% 0.142 68)",
+          "oklch(51% 0.142 68)",
+          "oklch(63% 0.142 68)",
+          "oklch(75% 0.142 68)",
+          "oklch(86% 0.099 68)",
+          "oklch(95% 0.062 68)"
+        ]
+      },
+      "master-violet-dark": {
+        "role": "secondary",
+        "displayName": "Master Violet (FLAC, dark)",
+        "canonical": "#a58bff",
+        "tonalRamp": [
+          "oklch(15% 0.072 292)",
+          "oklch(27% 0.130 292)",
+          "oklch(39% 0.166 292)",
+          "oklch(51% 0.166 292)",
+          "oklch(63% 0.166 292)",
+          "oklch(75% 0.166 292)",
+          "oklch(86% 0.116 292)",
+          "oklch(95% 0.072 292)"
+        ]
+      },
+      "tape-amber-dark": {
+        "role": "secondary",
+        "displayName": "Tape Amber (MP3, dark)",
+        "canonical": "#f0b252",
+        "tonalRamp": [
+          "oklch(15% 0.058 76)",
+          "oklch(27% 0.104 76)",
+          "oklch(39% 0.133 76)",
+          "oklch(51% 0.133 76)",
+          "oklch(63% 0.133 76)",
+          "oklch(75% 0.133 76)",
+          "oklch(86% 0.093 76)",
+          "oklch(95% 0.058 76)"
+        ]
+      },
+      "good": {
+        "role": "tertiary",
+        "displayName": "Good",
+        "canonical": "#1f9d63",
+        "tonalRamp": [
+          "oklch(15% 0.060 157)",
+          "oklch(27% 0.108 157)",
+          "oklch(39% 0.137 157)",
+          "oklch(51% 0.137 157)",
+          "oklch(63% 0.137 157)",
+          "oklch(75% 0.137 157)",
+          "oklch(86% 0.096 157)",
+          "oklch(95% 0.060 157)"
+        ]
+      },
+      "warn": {
+        "role": "tertiary",
+        "displayName": "Warn",
+        "canonical": "#c07a12",
+        "tonalRamp": [
+          "oklch(15% 0.059 69)",
+          "oklch(27% 0.106 69)",
+          "oklch(39% 0.135 69)",
+          "oklch(51% 0.135 69)",
+          "oklch(63% 0.135 69)",
+          "oklch(75% 0.135 69)",
+          "oklch(86% 0.094 69)",
+          "oklch(95% 0.059 69)"
+        ]
+      },
+      "bad": {
+        "role": "tertiary",
+        "displayName": "Bad",
+        "canonical": "#d23f4f",
+        "tonalRamp": [
+          "oklch(15% 0.080 19)",
+          "oklch(27% 0.144 19)",
+          "oklch(39% 0.183 19)",
+          "oklch(51% 0.183 19)",
+          "oklch(63% 0.183 19)",
+          "oklch(75% 0.183 19)",
+          "oklch(86% 0.128 19)",
+          "oklch(95% 0.080 19)"
+        ]
+      },
+      "good-dark": {
+        "role": "tertiary",
+        "displayName": "Good (dark)",
+        "canonical": "#45d08e",
+        "tonalRamp": [
+          "oklch(15% 0.067 159)",
+          "oklch(27% 0.120 159)",
+          "oklch(39% 0.153 159)",
+          "oklch(51% 0.153 159)",
+          "oklch(63% 0.153 159)",
+          "oklch(75% 0.153 159)",
+          "oklch(86% 0.107 159)",
+          "oklch(95% 0.067 159)"
+        ]
+      },
+      "warn-dark": {
+        "role": "tertiary",
+        "displayName": "Warn (dark)",
+        "canonical": "#f0b252",
+        "tonalRamp": [
+          "oklch(15% 0.058 76)",
+          "oklch(27% 0.104 76)",
+          "oklch(39% 0.133 76)",
+          "oklch(51% 0.133 76)",
+          "oklch(63% 0.133 76)",
+          "oklch(75% 0.133 76)",
+          "oklch(86% 0.093 76)",
+          "oklch(95% 0.058 76)"
+        ]
+      },
+      "bad-dark": {
+        "role": "tertiary",
+        "displayName": "Bad (dark)",
+        "canonical": "#ff6b7a",
+        "tonalRamp": [
+          "oklch(15% 0.079 17)",
+          "oklch(27% 0.142 17)",
+          "oklch(39% 0.180 17)",
+          "oklch(51% 0.180 17)",
+          "oklch(63% 0.180 17)",
+          "oklch(75% 0.180 17)",
+          "oklch(86% 0.126 17)",
+          "oklch(95% 0.079 17)"
+        ]
+      },
+      "lavender-paper": {
+        "role": "neutral",
+        "displayName": "Lavender Paper",
+        "canonical": "#f4f3f8",
+        "tonalRamp": [
+          "oklch(15% 0.003 295)",
+          "oklch(27% 0.005 295)",
+          "oklch(39% 0.007 295)",
+          "oklch(51% 0.007 295)",
+          "oklch(63% 0.007 295)",
+          "oklch(75% 0.007 295)",
+          "oklch(86% 0.005 295)",
+          "oklch(95% 0.003 295)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(27% 0.000 90)",
+          "oklch(39% 0.000 90)",
+          "oklch(51% 0.000 90)",
+          "oklch(63% 0.000 90)",
+          "oklch(75% 0.000 90)",
+          "oklch(86% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ]
+      },
+      "panel-2": {
+        "role": "neutral",
+        "displayName": "Panel 2",
+        "canonical": "#f8f7fc",
+        "tonalRamp": [
+          "oklch(15% 0.003 295)",
+          "oklch(27% 0.005 295)",
+          "oklch(39% 0.007 295)",
+          "oklch(51% 0.007 295)",
+          "oklch(63% 0.007 295)",
+          "oklch(75% 0.007 295)",
+          "oklch(86% 0.005 295)",
+          "oklch(95% 0.003 295)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1a1830",
+        "tonalRamp": [
+          "oklch(15% 0.020 286)",
+          "oklch(27% 0.036 286)",
+          "oklch(39% 0.046 286)",
+          "oklch(51% 0.046 286)",
+          "oklch(63% 0.046 286)",
+          "oklch(75% 0.046 286)",
+          "oklch(86% 0.032 286)",
+          "oklch(95% 0.020 286)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#6c6981",
+        "tonalRamp": [
+          "oklch(15% 0.016 291)",
+          "oklch(27% 0.029 291)",
+          "oklch(39% 0.037 291)",
+          "oklch(51% 0.037 291)",
+          "oklch(63% 0.037 291)",
+          "oklch(75% 0.037 291)",
+          "oklch(86% 0.026 291)",
+          "oklch(95% 0.016 291)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "#e3e1ec",
+        "tonalRamp": [
+          "oklch(15% 0.007 294)",
+          "oklch(27% 0.012 294)",
+          "oklch(39% 0.015 294)",
+          "oklch(51% 0.015 294)",
+          "oklch(63% 0.015 294)",
+          "oklch(75% 0.015 294)",
+          "oklch(86% 0.010 294)",
+          "oklch(95% 0.007 294)"
+        ]
+      },
+      "night-paper": {
+        "role": "neutral",
+        "displayName": "Night Paper",
+        "canonical": "#0e0d16",
+        "tonalRamp": [
+          "oklch(15% 0.008 289)",
+          "oklch(27% 0.015 289)",
+          "oklch(39% 0.019 289)",
+          "oklch(51% 0.019 289)",
+          "oklch(63% 0.019 289)",
+          "oklch(75% 0.019 289)",
+          "oklch(86% 0.013 289)",
+          "oklch(95% 0.008 289)"
+        ]
+      },
+      "night-panel": {
+        "role": "neutral",
+        "displayName": "Night Panel",
+        "canonical": "#181725",
+        "tonalRamp": [
+          "oklch(15% 0.012 287)",
+          "oklch(27% 0.022 287)",
+          "oklch(39% 0.027 287)",
+          "oklch(51% 0.027 287)",
+          "oklch(63% 0.027 287)",
+          "oklch(75% 0.027 287)",
+          "oklch(86% 0.019 287)",
+          "oklch(95% 0.012 287)"
+        ]
+      },
+      "night-panel-2": {
+        "role": "neutral",
+        "displayName": "Night Panel 2",
+        "canonical": "#1f1e2e",
+        "tonalRamp": [
+          "oklch(15% 0.013 287)",
+          "oklch(27% 0.024 287)",
+          "oklch(39% 0.030 287)",
+          "oklch(51% 0.030 287)",
+          "oklch(63% 0.030 287)",
+          "oklch(75% 0.030 287)",
+          "oklch(86% 0.021 287)",
+          "oklch(95% 0.013 287)"
+        ]
+      },
+      "night-ink": {
+        "role": "neutral",
+        "displayName": "Night Ink",
+        "canonical": "#eceaf6",
+        "tonalRamp": [
+          "oklch(15% 0.007 294)",
+          "oklch(27% 0.013 294)",
+          "oklch(39% 0.016 294)",
+          "oklch(51% 0.016 294)",
+          "oklch(63% 0.016 294)",
+          "oklch(75% 0.016 294)",
+          "oklch(86% 0.011 294)",
+          "oklch(95% 0.007 294)"
+        ]
+      },
+      "night-muted": {
+        "role": "neutral",
+        "displayName": "Night Muted",
+        "canonical": "#9d99b3",
+        "tonalRamp": [
+          "oklch(15% 0.017 292)",
+          "oklch(27% 0.030 292)",
+          "oklch(39% 0.038 292)",
+          "oklch(51% 0.038 292)",
+          "oklch(63% 0.038 292)",
+          "oklch(75% 0.038 292)",
+          "oklch(86% 0.026 292)",
+          "oklch(95% 0.017 292)"
+        ]
+      },
+      "night-line": {
+        "role": "neutral",
+        "displayName": "Night Line",
+        "canonical": "#2b2a3d",
+        "tonalRamp": [
+          "oklch(15% 0.015 287)",
+          "oklch(27% 0.027 287)",
+          "oklch(39% 0.034 287)",
+          "oklch(51% 0.034 287)",
+          "oklch(63% 0.034 287)",
+          "oklch(75% 0.034 287)",
+          "oklch(86% 0.024 287)",
+          "oklch(95% 0.015 287)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "History totals; brand wordmark at 21px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Album title on the album page (20px on a phone)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Queue headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default text; tabular figures on."
+      },
+      "body-strong": {
+        "displayName": "Body strong",
+        "purpose": "Album name in a row."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "Reasons, blurbs, status line, release details."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase queue name and track-table heading."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "File paths; kbd at 12px."
+      }
+    },
+    "shadows": [
+      {
+        "name": "resting",
+        "value": "0 1px 2px rgba(26,24,48,.05), 0 4px 14px rgba(26,24,48,.06)",
+        "purpose": "Rows, track table, tiles, inputs."
+      },
+      {
+        "name": "lifted",
+        "value": "0 2px 4px rgba(26,24,48,.06), 0 12px 28px rgba(26,24,48,.12)",
+        "purpose": "Menus, player, selection bar, toasts, row hover."
+      },
+      {
+        "name": "signal-glow",
+        "value": "0 4px 16px color-mix(in srgb, var(--accent) 35%, transparent)",
+        "purpose": "Gradient-filled live elements only."
+      },
+      {
+        "name": "dialog",
+        "value": "0 24px 60px rgba(0,0,0,.35)",
+        "purpose": "Dialogs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "transform .12s ease",
+        "purpose": "Buttons scale to .97 on press."
+      },
+      {
+        "name": "state",
+        "value": ".2s ease",
+        "purpose": "Border, background and shadow changes."
+      },
+      {
+        "name": "lift",
+        "value": "transform .18s ease",
+        "purpose": "Row lifts 1px on hover."
+      },
+      {
+        "name": "rise",
+        "value": ".25s ease",
+        "purpose": "Player, selection bar and toasts enter 8px up."
+      },
+      {
+        "name": "staged-exit",
+        "value": ".35s ease",
+        "purpose": "Approved staged row collapses and slides 24px right."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "480px"
+      },
+      {
+        "name": "narrow",
+        "value": "560px"
+      },
+      {
+        "name": "column",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default action: quiet panel button; only the border tints on hover.",
+      "html": "<button class=\"ds-btn\">Watch for a better copy</button>",
+      "css": ".ds-btn{font:inherit;font-weight:500;border:1px solid var(--line,#e3e1ec);background:var(--panel,#fff);color:var(--text,#1a1830);border-radius:11px;padding:9px 15px;cursor:pointer;display:inline-flex;align-items:center;gap:.45em;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:transform .12s ease,border-color .2s ease,filter .2s ease}.ds-btn:hover{border-color:color-mix(in srgb,var(--accent,#5b4ce6) 40%,var(--line,#e3e1ec))}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid var(--accent,#5b4ce6);outline-offset:2px}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one decision that acts; carries the signal gradient and glow.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Keep FLAC</button>",
+      "css": ".ds-btn{font:inherit;font-weight:500;border:1px solid var(--line,#e3e1ec);background:var(--panel,#fff);color:var(--text,#1a1830);border-radius:11px;padding:9px 15px;cursor:pointer;display:inline-flex;align-items:center;gap:.45em;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:transform .12s ease,border-color .2s ease,filter .2s ease}.ds-btn:hover{border-color:color-mix(in srgb,var(--accent,#5b4ce6) 40%,var(--line,#e3e1ec))}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid var(--accent,#5b4ce6);outline-offset:2px}.ds-btn-primary{background:linear-gradient(135deg,var(--accent,#5b4ce6),var(--accent-2,#2f7bea));border-color:transparent;color:#fff;box-shadow:0 4px 16px color-mix(in srgb,var(--accent,#5b4ce6) 35%,transparent)}.ds-btn-primary:hover{filter:brightness(1.08);border-color:transparent}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive confirmations only (emptying the bin).",
+      "html": "<button class=\"ds-btn ds-btn-danger\">Empty bin</button>",
+      "css": ".ds-btn{font:inherit;font-weight:500;border:1px solid var(--line,#e3e1ec);background:var(--panel,#fff);color:var(--text,#1a1830);border-radius:11px;padding:9px 15px;cursor:pointer;display:inline-flex;align-items:center;gap:.45em;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:transform .12s ease,border-color .2s ease,filter .2s ease}.ds-btn:hover{border-color:color-mix(in srgb,var(--accent,#5b4ce6) 40%,var(--line,#e3e1ec))}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid var(--accent,#5b4ce6);outline-offset:2px}.ds-btn-danger{background:linear-gradient(135deg,var(--bad,#d23f4f),color-mix(in srgb,var(--bad,#d23f4f) 70%,#ff9a3c));border-color:transparent;color:#fff;box-shadow:0 4px 16px color-mix(in srgb,var(--bad,#d23f4f) 35%,transparent)}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Header links and menu items.",
+      "html": "<button class=\"ds-btn ds-btn-ghost\">History</button>",
+      "css": ".ds-btn{font:inherit;font-weight:500;border:1px solid var(--line,#e3e1ec);background:var(--panel,#fff);color:var(--text,#1a1830);border-radius:11px;padding:9px 15px;cursor:pointer;display:inline-flex;align-items:center;gap:.45em;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:transform .12s ease,border-color .2s ease,filter .2s ease}.ds-btn:hover{border-color:color-mix(in srgb,var(--accent,#5b4ce6) 40%,var(--line,#e3e1ec))}.ds-btn:active{transform:scale(.97)}.ds-btn:focus-visible{outline:2px solid var(--accent,#5b4ce6);outline-offset:2px}.ds-btn-ghost{background:transparent;border-color:transparent;color:var(--accent,#5b4ce6);box-shadow:none}.ds-btn-ghost:hover{background:color-mix(in srgb,var(--accent,#5b4ce6) 10%,transparent);border-color:transparent}"
+    },
+    {
+      "name": "Queue Tabs",
+      "kind": "nav",
+      "refersTo": "queue-tab",
+      "description": "Sticky pill strip of queues; the selected one takes the signal.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab\" aria-selected=\"true\">Ready <span>12</span></button><button class=\"ds-tab\">Suspect FLAC <span>3</span></button><button class=\"ds-tab\">Damaged FLAC <span>1</span></button></div>",
+      "css": ".ds-tabs{display:flex;gap:6px}.ds-tab{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:999px;border:1px solid var(--line,#e3e1ec);background:var(--panel,#fff);color:var(--text,#1a1830);white-space:nowrap;cursor:pointer}.ds-tab span{color:var(--muted,#6c6981);margin-left:2px}.ds-tab:hover{border-color:color-mix(in srgb,var(--accent,#5b4ce6) 40%,var(--line,#e3e1ec))}.ds-tab:focus-visible{outline:2px solid var(--accent,#5b4ce6);outline-offset:2px}.ds-tab[aria-selected=true]{background:linear-gradient(135deg,var(--accent,#5b4ce6),var(--accent-2,#2f7bea));border-color:transparent;color:#fff;box-shadow:0 4px 16px color-mix(in srgb,var(--accent,#5b4ce6) 35%,transparent)}.ds-tab[aria-selected=true] span{color:inherit;opacity:.85}"
+    },
+    {
+      "name": "Badges",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Neutral, FLAC, MP3 and status badges: tinted text with a border.",
+      "html": "<span class=\"ds-badge\">No MP3</span> <span class=\"ds-badge ds-flac\">FLAC 16/44</span> <span class=\"ds-badge ds-mp3\">MP3 320</span> <span class=\"ds-badge ds-bad\">Damaged</span>",
+      "css": ".ds-badge{font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:var(--panel-2,#f8f7fc);border:1px solid var(--line,#e3e1ec);color:var(--muted,#6c6981)}.ds-flac{color:var(--flac,#7a55e8);background:color-mix(in srgb,var(--flac,#7a55e8) 10%,transparent);border-color:color-mix(in srgb,var(--flac,#7a55e8) 28%,transparent)}.ds-mp3{color:var(--mp3,#d0851a);background:color-mix(in srgb,var(--mp3,#d0851a) 10%,transparent);border-color:color-mix(in srgb,var(--mp3,#d0851a) 28%,transparent)}.ds-bad{color:var(--bad,#d23f4f);background:color-mix(in srgb,var(--bad,#d23f4f) 10%,transparent);border-color:color-mix(in srgb,var(--bad,#d23f4f) 35%,transparent)}"
+    },
+    {
+      "name": "Album Row",
+      "kind": "card",
+      "refersTo": "album-row",
+      "description": "One album in a queue: thumbnail, title, reason, badges.",
+      "html": "<a class=\"ds-row\" href=\"#\"><span class=\"ds-thumb\"></span><span class=\"ds-rtext\"><span class=\"ds-rtitle\">Artist — Album</span><span class=\"ds-rreason\">2 MP3 tracks have no match in the FLAC</span></span></a>",
+      "css": ".ds-row{display:flex;gap:13px;align-items:center;padding:10px;background:var(--panel,#fff);border:1px solid var(--line,#e3e1ec);border-radius:14px;color:var(--text,#1a1830);text-decoration:none;box-shadow:0 1px 2px rgba(26,24,48,.05),0 4px 14px rgba(26,24,48,.06);transition:transform .18s ease,box-shadow .2s ease,border-color .2s ease}.ds-row:hover{transform:translateY(-1px);box-shadow:0 2px 4px rgba(26,24,48,.06),0 12px 28px rgba(26,24,48,.12);border-color:color-mix(in srgb,var(--accent,#5b4ce6) 35%,var(--line,#e3e1ec))}.ds-row:focus-visible{outline:2px solid var(--accent,#5b4ce6);outline-offset:2px}.ds-thumb{width:56px;height:56px;border-radius:10px;flex:none;background:linear-gradient(135deg,color-mix(in srgb,var(--accent,#5b4ce6) 22%,var(--panel-2,#f8f7fc)),color-mix(in srgb,var(--accent-2,#2f7bea) 16%,var(--panel-2,#f8f7fc)))}.ds-rtext{display:grid;gap:2px;min-width:0}.ds-rtitle{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ds-rreason{color:var(--muted,#6c6981);font-size:13px}"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "List search; focus turns the border violet with a soft ring.",
+      "html": "<input class=\"ds-input\" type=\"search\" placeholder=\"Search\">",
+      "css": ".ds-input{font:inherit;padding:9px 12px;border-radius:11px;border:1px solid var(--line,#e3e1ec);background:var(--panel,#fff);color:var(--text,#1a1830);box-shadow:0 1px 2px rgba(26,24,48,.05),0 4px 14px rgba(26,24,48,.06);transition:border-color .2s,box-shadow .2s}.ds-input:focus,.ds-input:focus-visible{outline:none;border-color:var(--accent,#5b4ce6);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#5b4ce6) 22%,transparent)}"
+    },
+    {
+      "name": "Player",
+      "kind": "custom",
+      "refersTo": "player",
+      "description": "Frosted docked player; the one place FLAC/MP3 colours are solid.",
+      "html": "<div class=\"ds-player\"><button class=\"ds-round\" aria-label=\"Pause\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><rect x=\"6\" y=\"5\" width=\"4\" height=\"14\" rx=\"1\"/><rect x=\"14\" y=\"5\" width=\"4\" height=\"14\" rx=\"1\"/></svg></button><div class=\"ds-pinfo\"><div class=\"ds-plabel\"><span class=\"ds-side\">FLAC</span> 03 · Track title</div><input type=\"range\" value=\"40\"></div></div>",
+      "css": ".ds-player{background:color-mix(in srgb,var(--panel,#fff) 78%,transparent);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);border:1px solid var(--line,#e3e1ec);border-radius:20px;box-shadow:0 2px 4px rgba(26,24,48,.06),0 12px 28px rgba(26,24,48,.12);display:flex;gap:10px;align-items:center;padding:10px 12px}.ds-round{width:44px;height:44px;border-radius:50%;border:0;flex:none;display:grid;place-items:center;cursor:pointer;background:linear-gradient(135deg,var(--accent,#5b4ce6),var(--accent-2,#2f7bea));color:#fff;box-shadow:0 4px 16px color-mix(in srgb,var(--accent,#5b4ce6) 35%,transparent)}.ds-round:focus-visible{outline:2px solid var(--accent,#5b4ce6);outline-offset:2px}.ds-pinfo{flex:1;min-width:0}.ds-plabel{display:flex;gap:6px;align-items:center;font-size:14px;font-weight:500}.ds-side{font-size:10px;font-weight:750;letter-spacing:.04em;padding:2px 6px;border-radius:6px;color:#fff;background:var(--flac,#7a55e8)}.ds-pinfo input{width:100%;accent-color:var(--accent,#5b4ce6)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Console",
+    "overview": "Sift is an instrument for judging recordings. Its surfaces are calm and precise: cool lavender-tinted\npaper in light mode, deep violet-black in dark mode, white or near-black panels with hairline borders,\nand readings set in tabular figures. The interface should feel like a well-made console. Things stay\nquiet until one of them matters, and then that one thing lights up.\n\nColour carries meaning, never decoration. The violet-to-azure signal marks whatever is live or about\nto act: the decision button, the selected queue, the playing track. Master Violet and Tape Amber mark\nwhich recording you are looking at or hearing. Green, amber and red report a check's result. Everything\nelse is ink, muted grey and line.\n\nDensity is moderate: a single centred column, at most 900px wide, that works the same on a phone and at\na desk. Light and dark follow the system setting, and both are first-class.",
+    "keyCharacteristics": [
+      "One centred column (max 900px), equally usable by thumb and keyboard.",
+      "Quiet surfaces, with lift and colour kept for the live element.",
+      "FLAC and MP3 always identifiable by colour as well as by label.",
+      "Tabular figures everywhere, so durations, counts and Hz line up.",
+      "Light and dark modes are complete pairs, not one mode inverted."
+    ],
+    "rules": [
+      {
+        "name": "The One Signal Rule",
+        "body": "The violet-to-azure gradient and its glow mark the element that is live or about to act. If two gradients compete in one view, one of them is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Sides Rule",
+        "body": "Master Violet always means FLAC and Tape Amber always means MP3. Never use either for anything else, and never swap them.",
+        "section": "colors"
+      },
+      {
+        "name": "The Aligned Readings Rule",
+        "body": "Durations, counts, Hz and LUFS line up in tabular figures. Never switch them back to proportional figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Float-Means-Glass Rule",
+        "body": "Only elements that float over scrolling content get backdrop blur. Panels in the flow are opaque.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep the signal gradient for the one live or acting element in a view: the primary decision, the selected tab, the playing track.",
+      "Do mark every FLAC/MP3 distinction with Master Violet / Tape Amber and a text label, never colour alone.",
+      "Do report check results as tinted text plus a border (10% fill, 28–35% border), keeping solid fills for the danger button.",
+      "Do design every new screen in both light and dark, using the existing variable pairs.",
+      "Do give every small control a hit area of about 44px, and make sure it works the same by tap and by key.",
+      "Do honour `prefers-reduced-motion`: animations off, with spinners slowed rather than removed."
+    ],
+    "donts": [
+      "Don't add a second accent hue or a second font family.",
+      "Don't put glass or backdrop blur on panels that scroll with the content.",
+      "Don't use colour as decoration. Every coloured thing either acts, identifies a side, or reports a result. (The always-glowing ⋯ button and brand-icon glow are older exceptions to this.)",
+      "Don't show proportional figures in durations, counts or measurements.",
+      "Don't add motion beyond short state feedback: about 0.12–0.35s eases, a 1px lift and a 0.97 press."
+    ]
+  }
+}
