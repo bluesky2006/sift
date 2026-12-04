@@ -74,7 +74,7 @@ CONF = {
     "flac_db": fm.FLAC_DB, "mp3_db": fm.MP3_DB,
     "transfers_db": "file:/DATA/AppData/slskd/data/transfers.db?mode=ro",
     "soularr_config": "/DATA/AppData/soularr/config.ini",
-    "jot_url": "http://127.0.0.1:8300/api/jot", "jot_auth": os.path.expanduser("~/scribeandjot/auth.json"),
+    "jot_url": "http://127.0.0.1:8300/api/jot", "jot_auth": os.path.expanduser("~/workbench/jot/auth.json"),
 }
 if os.environ.get("SIFT_CONF"):                    # the test suite's sandbox
     CONF.update(json.load(open(os.environ["SIFT_CONF"])))
