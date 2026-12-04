@@ -143,6 +143,19 @@ try {
   await page.click('[data-tab="suspect"]');
   check((await page.locator('#q-suspect .badge.bad').textContent()) === 'FLAC stops at 16.0 kHz', 'a tab shows its queue; a suspect album shows where its FLAC stops');
   check(await page.locator('#q-ready').count() === 0 && await page.evaluate(() => localStorage.getItem('sift-tab')) === 'suspect', 'and the tab is remembered');
+  // with nothing Ready, a remembered Ready tab gives way to the first queue with albums in it
+  await page.route('**/api/state', async (r) => {
+    const res = await r.fetch(); const j = await res.json();
+    j.items = j.items.filter((i) => i.queue !== 'ready');
+    await r.fulfill({ response: res, json: j });
+  });
+  await page.evaluate(() => localStorage.setItem('sift-tab', 'ready'));
+  await page.reload(); await page.waitForSelector('.queue');
+  check(await page.locator('[data-tab="ready"]').count() === 0 && await page.locator('#q-suspect').count() === 1
+    && await page.locator('.stat', { hasText: 'ready' }).evaluate((e) => e.tagName) === 'SPAN',
+    'an empty Ready has no tab: the list opens on the first queue with albums, and "0 ready" is not a link');
+  await page.unroute('**/api/state');
+  await page.reload(); await page.waitForSelector('.queue');
   await page.click('[data-tab="different"]');
   check((await page.locator('#q-different a.row', { hasText: 'Next One' }).locator('.badge', { hasText: 'Refetched' }).textContent()).startsWith('Refetched 21 Sep')
     && await page.locator('#q-different .badge', { hasText: 'No MP3' }).count() === 0, 'a refetched album says when it went back, not that it has no MP3');
@@ -393,9 +406,17 @@ try {
   await page.waitForSelector('.spec img');
   await page.waitForFunction(() => [...document.querySelectorAll('.spec img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 30000 }).catch(() => {});
   check(await page.evaluate(() => [...document.querySelectorAll('.spec img')].map((i) => i.naturalWidth > 0)).then((v) => v.length === 2 && v.every(Boolean)), 'both versions get a spectrogram');
+  check(await page.locator('#decidebar:not([hidden]) [data-decide]').count() > 0 && await page.locator('.decisions [data-decide]').count() === 0,
+    'the decisions move to the bottom bar while the spectrograms are open');
+  check((await page.locator('.smark.cut b').allTextContents()).some((t) => t.includes('16.0 kHz')), 'each spectrogram marks where its sound stops');
+  // MP3 stops at 16 kHz, the FLAC reaches the 22.05 kHz top
+  const heights = await page.evaluate(() => [...document.querySelectorAll('.smark.cut')]
+    .map((m) => parseFloat(getComputedStyle(m).bottom) / m.parentElement.getBoundingClientRect().height * 22050));
+  check(heights.length === 2 && Math.abs(heights[0] - 16000) < 150 && Math.abs(heights[1] - 22050) < 150, 'at the height of its frequency');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   check(await page.locator('.spec').count() === 0 && await page.locator('[data-decide]').count() > 0, 'Esc leaves spectrograms');
+  check(await page.locator('#decidebar').isHidden(), 'and the bottom bar goes with them');
 
   await page.goto(BASE + '/app#/album/800000001');
   await page.waitForSelector('.badge.bad');

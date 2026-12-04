@@ -1,8 +1,9 @@
 :root {
   color-scheme: light dark;
   --bg: #f4f3f8; --panel: #fff; --panel-2: #f8f7fc; --text: #1a1830; --muted: #6c6981; --line: #e3e1ec;
-  --accent: #5b4ce6; --accent-2: #2f7bea; --accent-text: #fff; --good: #1f9d63; --warn: #c07a12; --bad: #d23f4f;
-  --flac: #7a55e8; --mp3: #d0851a;
+  /* each dark enough to carry white text, and to be read as text on its own 10% tint (4.5:1) */
+  --accent: #5b4ce6; --accent-2: #2b6cd4; --accent-text: #fff; --good: #1f9d63; --warn: #925c08; --bad: #c4303f;
+  --flac: #7050e2; --mp3: #985a08;
   --grad: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
   --shadow: 0 1px 2px rgba(26, 24, 48, .05), 0 4px 14px rgba(26, 24, 48, .06);
   --shadow-lift: 0 2px 4px rgba(26, 24, 48, .06), 0 12px 28px rgba(26, 24, 48, .12);
@@ -15,7 +16,8 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0e0d16; --panel: #181725; --panel-2: #1f1e2e; --text: #eceaf6; --muted: #9d99b3; --line: #2b2a3d;
-    --accent: #8b7cff; --accent-2: #4f9bff; --good: #45d08e; --warn: #f0b252; --bad: #ff6b7a;
+    /* the dark theme's fills are bright, so text on them is dark */
+    --accent: #8b7cff; --accent-2: #4f9bff; --accent-text: #0e0d16; --good: #45d08e; --warn: #f0b252; --bad: #ff6b7a;
     --flac: #a58bff; --mp3: #f0b252;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 14px rgba(0, 0, 0, .25);
     --shadow-lift: 0 2px 4px rgba(0, 0, 0, .35), 0 14px 32px rgba(0, 0, 0, .45);
@@ -53,8 +55,8 @@ button:active:not(:disabled), .button:active { transform: scale(.97); }
 button:disabled { opacity: .4; cursor: default; }
 button.primary, .button.primary { background: var(--grad); border-color: transparent; color: var(--accent-text); box-shadow: var(--glow); }
 button.primary:hover:not(:disabled), .button.primary:hover { filter: brightness(1.08); border-color: transparent; }
-button.danger { background: linear-gradient(135deg, var(--bad), color-mix(in srgb, var(--bad) 70%, #ff9a3c));
-  border-color: transparent; color: #fff; box-shadow: 0 4px 16px color-mix(in srgb, var(--bad) 35%, transparent); }
+button.danger { background: linear-gradient(135deg, var(--bad), color-mix(in srgb, var(--bad) 70%, #e06a30));
+  border-color: transparent; color: var(--accent-text); box-shadow: 0 4px 16px color-mix(in srgb, var(--bad) 35%, transparent); }
 .ghost { background: transparent; border-color: transparent; color: var(--accent); box-shadow: none; }
 .ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 10%, transparent); border-color: transparent; }
 .small { padding: 4px 9px; font-size: 13px; }
@@ -217,6 +219,7 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 .trow { padding: 7px 10px; border-bottom: 1px solid var(--line); transition: background-color .15s; }
 .trow:hover { background: color-mix(in srgb, var(--accent) 4%, transparent); }
 .trow:last-child { border-bottom: 0; }
+.solo .thead, .solo .trow { grid-template-columns: 1fr; }
 .cell { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
 .cell.empty { color: var(--muted); padding-left: 40px; }
 .ttext { display: grid; min-width: 0; }
@@ -248,7 +251,7 @@ input[type=checkbox], input[type=range] { accent-color: var(--accent); }
 @media (max-width: 480px) { .player { gap: 6px; padding: 10px 8px; } .skip { width: 30px; height: 30px; } }
 .pinfo { flex: 1; min-width: 0; }
 .plabel { display: flex; gap: 6px; align-items: center; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.side { font-size: 10px; font-weight: 750; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; color: #fff; }
+.side { font-size: 10px; font-weight: 750; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; color: var(--accent-text); }
 .side.flac { background: var(--flac); }
 .side.mp3 { background: var(--mp3); }
 .pbar { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
@@ -279,6 +282,18 @@ dialog p { margin: 0; color: var(--muted); }
   .cover { width: 92px; height: 92px; }
   .ahead h2 { font-size: 20px; }
 }
+
+/* the verdict: why the album is here, then the decisions, in one panel */
+.verdict { margin: 0 4px 14px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow); }
+.verdict .diag { margin: 0 0 6px; padding: 0; background: none; border: 0; font-weight: 500; }
+.verdict .reasons { margin: 0 0 12px; }
+.verdict .decisions { margin: 0; }
+.verdict > :last-child, .verdict .reasons:has(+ .decisions:empty) { margin-bottom: 0; }
+.decisions:empty { display: none; }
+/* the album's tools act at once and move nothing, so they sit quieter than the decisions */
+.albumtools > button:not(.primary), .albumtools > a.button { background: transparent; box-shadow: none; padding: 7px 12px; font-size: 14px; }
+.albumtools .switch { margin: 0 0 0 6px; font-size: 14px; }
 
 /* track tools */
 .tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 4px 10px; }
@@ -325,9 +340,11 @@ dialog p { margin: 0; color: var(--muted); }
 }
 .row.picking { cursor: pointer; }
 .row.picking .pick { width: 20px; height: 20px; flex: none; margin: 0; }
-.selbar { background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+.selbar, .decidebar { background: var(--glass); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
   border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-lift); animation: rise .25s ease both;
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; }
+/* the decisions, in reach at the bottom while the spectrograms are open */
+body:has(#decidebar:not([hidden])) { padding-bottom: calc(210px + env(safe-area-inset-bottom)); }
 .selbar #selcount { color: var(--muted); font-size: 14px; font-weight: 500; margin-right: auto; }
 
 /* measurements */
@@ -338,9 +355,29 @@ dialog p { margin: 0; color: var(--muted); }
 .pextra { display: flex; gap: 10px; align-items: center; font-size: 12px; color: var(--muted); }
 .mini { display: flex; gap: 4px; align-items: center; }
 .mini input { margin: 0; }
-.spec { display: grid; grid-template-columns: 1fr 22px 1fr; gap: 6px; padding: 0 10px 8px; border-bottom: 1px solid var(--line); }
-.specpic img { width: 100%; display: block; border-radius: 8px; background: #000; min-height: 40px; }
-@media (max-width: 560px) { .spec { grid-template-columns: 1fr 4px 1fr; gap: 4px; } }
+.spec { display: grid; grid-template-columns: 1fr 22px 1fr; gap: 6px; padding: 0 10px 10px; border-bottom: 1px solid var(--line); }
+.spec.one { grid-template-columns: 1fr; }
+/* the picture is a plain 0-22 kHz plot (no legend); the page marks the kHz and where the sound stops.
+   It is stretched to the box: a spectrogram has no shape to keep */
+.specpic { position: relative; display: block; border-radius: 8px; overflow: hidden; background: #000; }
+.specpic img { width: 100%; aspect-ratio: 8 / 3; object-fit: fill; display: block; }
+.spec.one .specpic img { aspect-ratio: 4 / 1; }
+.specpic .side { position: absolute; bottom: 6px; right: 6px; }
+.spec.one .side { display: none; }               /* only the FLAC: the column says so */
+.smark { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; }
+.smark.tick { border-top: 1px dashed rgba(255, 255, 255, .22); }
+.smark i { position: absolute; left: 5px; bottom: 1px; font-size: 10px; font-weight: 600; line-height: 1; font-style: normal; color: rgba(255, 255, 255, .75); }
+.smark.cut { border-top: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.smark.cut.early { border-top-color: #ff6b7a; }
+.smark b { position: absolute; right: 6px; top: 5px; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 650;
+  color: #fff; background: rgba(0, 0, 0, .72); white-space: nowrap; }
+.smark.cut.early b { color: #ffb3ba; }
+/* a phone: one picture per row, MP3 above FLAC, each wide enough to read */
+@media (max-width: 560px) {
+  .spec { grid-template-columns: 1fr; gap: 6px; padding: 0 6px 10px; }
+  .spec .gap, .spec .specpic.none { display: none; }
+  .specpic img, .spec.one .specpic img { aspect-ratio: 5 / 2; }
+}
 
 /* release details */
 .facts { margin: 0 4px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; box-shadow: var(--shadow); }
@@ -366,7 +403,7 @@ kbd { font: 12px ui-monospace, monospace; border: 1px solid var(--line); border-
 
 /* diagnosis */
 .diag { margin: 0 4px 12px; padding: 11px 14px; border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 9%, var(--panel));
-  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); border-left: 3px solid var(--accent); }
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); }
 .sugg { font-size: 11px; opacity: .85; margin-left: 4px; text-transform: uppercase; letter-spacing: .03em; }
 .dchoose { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .dchoose select { font: inherit; padding: 8px; border-radius: 11px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); width: 100%; }

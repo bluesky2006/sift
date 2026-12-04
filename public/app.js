@@ -228,7 +228,7 @@ function renderStatus() {
     : `<span class="stat"><b>${n}</b>${label}</span>`);
   $('status').innerHTML = `<span class="when">${ic('clock')}Checked ${esc(ago(state.checked))}</span>`
     + (fresh ? `<span class="stat fresh"><b>${fresh}</b>new</span>` : '')
-    + stat(ready, 'ready', 'ready')
+    + stat(ready, 'ready', ready ? 'ready' : null)
     + stat(items.length - ready - staged, 'to review')
     + (staged ? stat(staged, 'staged', 'staged') : '')
     + ((state.downloads || []).length ? stat(state.downloads.length, 'downloads', 'downloads') : '');
@@ -440,7 +440,7 @@ function renderList() {
   const shown = [];
   for (const [key, name, blurb] of QUEUES) {
     const items = byQueue(key);
-    if (!items.length && (key !== 'ready' || search)) continue;
+    if (!items.length) continue;                // an empty queue has no tab, Ready included, so the list opens on work
     shown.push({ key, name, blurb, items });
   }
   // one queue at a time, behind tabs; stay on the remembered one while it has albums
@@ -448,7 +448,7 @@ function renderList() {
   $('jump').innerHTML = shown.map(({ key, name, items }) =>
     `<button type="button" role="tab" data-tab="${key}" aria-selected="${key === cur.key}">${esc(SHORT[key] || name)} <span class="count">${items.length}</span></button>`).join('');
   if (!cur) {
-    $('queues').innerHTML = search ? '<p class="empty">No album matches.</p>' : '';
+    $('queues').innerHTML = `<p class="empty">${search ? 'No album matches.' : 'Nothing to review. Sift checks for new albums every two hours.'}</p>`;
   } else {
     const { key, name, blurb, items } = cur;
     // Stage all is for the albums an MP3 confirms; one with no MP3 to replace is decided on its own
@@ -888,14 +888,14 @@ function matchCell(r, k) {
   return `<div class="match ${r.same ? 'same' : 'diff'}" title="similarity ${r.sim}">${r.same ? '✓' : '≠'}</div>`;
 }
 
-function toolbar(a) {
+function toolbar(a, watch = '') {
   const hasBoth = a.mp3 && a.flac && a.flac.tracks.length;
   if (mode === 'pair') {
     return `<div class="tools"><span class="hint">${picked == null ? 'Tap an MP3 track, then the FLAC track it matches.'
       : 'Now tap the FLAC track that matches it.'}</span><button id="tdone" class="primary">${ic('check')}Done</button></div>`;
   }
   if (mode === 'spectra') {
-    return `<div class="tools"><span class="hint">Each track's spectrum, MP3 on the left, FLAC on the right. A FLAC made from an MP3 goes dark at the same height as the MP3. Tap a picture to see it full size.</span>
+    return `<div class="tools"><span class="hint">Each track's spectrum, up to 22 kHz. The line marks where the sound stops: a FLAC made from an MP3 goes dark well below the top${a.mp3 ? ', at the same height as the MP3' : ''}. Tap a picture to see it full size.</span>
       <button id="tcancel" class="primary">${ic('check')}Done</button></div>`;
   }
   if (mode === 'order') {
@@ -912,25 +912,39 @@ function toolbar(a) {
   if (a.foreign || a.one_album) {
     b.push(`<button id="tone">${ic('folder')}${a.one_album ? 'Undo "folder is all one album"' : 'This folder is all one album'}</button>`);
   }
-  return b.length ? `<div class="tools">${b.join('')}</div>` : '';
+  if (watch) b.push(watch);
+  return b.length ? `<div class="tools albumtools">${b.join('')}</div>` : '';
 }
 
 function alignedTable(a) {
-  return `<div class="tracks ${mode === 'pair' ? 'pairing' : ''}">
-    <div class="thead"><div>MP3</div><div></div><div>FLAC</div></div>
+  // no MP3: the FLAC has the whole width rather than half beside a column of dashes
+  return `<div class="tracks ${mode === 'pair' ? 'pairing' : ''}${a.mp3 ? '' : ' solo'}">
+    <div class="thead">${a.mp3 ? '<div>MP3</div><div></div>' : ''}<div>FLAC</div></div>
     ${album.rows.map((r, k) => `<div class="trow">
-      ${a.mp3 ? cell(a, 'mp3', r.m, k) : '<div class="cell empty">—</div>'}
-      ${matchCell(r, k)}
-      ${cell(a, 'flac', r.f, k)}</div>${mode === 'spectra' ? `<div class="spec">
-      ${spectrumPic(a, 'mp3', r.m)}<div></div>${spectrumPic(a, 'flac', r.f)}</div>` : ''}`).join('')}
+      ${a.mp3 ? `${cell(a, 'mp3', r.m, k)}${matchCell(r, k)}` : ''}
+      ${cell(a, 'flac', r.f, k)}</div>${mode === 'spectra' ? (a.mp3 ? `<div class="spec">
+      ${spectrumPic(a, 'mp3', r.m)}<div class="gap"></div>${spectrumPic(a, 'flac', r.f)}</div>`
+      : `<div class="spec one">${spectrumPic(a, 'flac', r.f)}</div>`) : ''}`).join('')}
   </div>`;
 }
 
+// Every picture runs from 0 to SPECTRUM_TOP (server.js draws them so), so a frequency is a height
+const SPECTRUM_TOP = 22050;
+const atHz = (hz) => `${(Math.min(hz, SPECTRUM_TOP) / SPECTRUM_TOP * 100).toFixed(2)}%`;
 function spectrumPic(a, side, idx) {
   if (idx == null || !a[side]) return '<div class="specpic none"></div>';
+  const t = a[side].tracks[idx] || {};
   const src = `/api/spectrum/${a.id}/${side}/${idx}`;
-  return `<a class="specpic" href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${side.toUpperCase()} spectrogram" loading="lazy"></a>`;
+  const SIDE = side.toUpperCase();
+  const early = side === 'flac' && t.short;
+  const stops = !t.cutoff ? '' : t.cutoff >= SPECTRUM_TOP ? 'Sound reaches the top' : `${early ? 'Stops early' : 'Stops'} at ${khz(t.cutoff)}`;
+  const ticks = [5000, 10000, 15000, 20000].map((hz) => `<span class="smark tick" data-at="${atHz(hz)}"><i>${hz / 1000}k</i></span>`).join('');
+  const cut = stops ? `<span class="smark cut${early ? ' early' : ''}" data-at="${atHz(t.cutoff)}"><b>${stops}</b></span>` : '';
+  return `<a class="specpic" href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${SIDE} spectrogram${stops ? `: ${stops.toLowerCase()}` : ''}" loading="lazy">`
+    + `<span class="side ${side}">${SIDE}</span>${ticks}${cut}</a>`;
 }
+// the CSP refuses style attributes in markup, so the marks are placed from here
+const placeMarks = () => view.querySelectorAll('.smark[data-at]').forEach((m) => { m.style.bottom = m.dataset.at; });
 
 // ---- release details, side by side
 
@@ -1066,20 +1080,25 @@ async function renderAlbum(id, keepMode = false) {
       <p class="totals">${esc(totals)}</p></div>
     </div>
     ${stagedOf(a.id) ? `<p class="stagednote">Staged: <b>${esc(stagedText(stagedOf(a.id)))}</b>. Nothing has moved yet. <button class="ghost small" id="unstage">${ic('x')}Remove</button></p>` : ''}
-    ${diag ? `<p class="diag">${esc(diag.text)}</p>` : ''}
-    <ul class="reasons">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+    <section class="verdict" aria-label="Why it is here, and what to do">
+      ${diag ? `<p class="diag">${esc(diag.text)}</p>` : ''}
+      <ul class="reasons">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
+      <div class="decisions">${mode === 'view' ? buttons.join('') : ''}</div>
+    </section>
     ${a.source ? `<p class="source">From Soulseek user <b>${esc(a.source.user)}</b>${a.source.albums > 1 ? ` · ${a.source.albums} albums from them waiting here` : ''}${a.source.bad
       ? ` · <span class="bad">${a.source.bad} suspect or damaged</span>` : ''}${a.source.blocked ? ' · blocked'
       : ` <button id="block" class="ghost small">${ic('ban')}Block this user</button>`}</p>` : ''}
     ${mode === 'view' ? releaseFacts(a) : ''}
-    <div class="decisions">${mode === 'view' ? buttons.join('') : ''}</div>
-    ${mode === 'view' ? watch : ''}
-    ${toolbar(a)}
+    ${toolbar(a, mode === 'view' ? watch : '')}
     ${mode === 'order' ? orderTable(a) : alignedTable(a)}`;
+  const bar = $('decidebar');
+  bar.innerHTML = mode === 'spectra' ? buttons.join('') : '';
+  bar.hidden = mode !== 'spectra' || !buttons.length;
+  placeMarks();
 
   const facts = $('facts');
   if (facts) facts.ontoggle = () => localStorage.setItem('sift-facts', facts.open ? 'open' : 'closed');
-  view.querySelectorAll('[data-decide]').forEach((b) => {
+  document.querySelectorAll('#view [data-decide], #decidebar [data-decide]').forEach((b) => {
     b.onclick = async () => {
       if (deciding) return;                   // a double tap, or the key pressed twice
       deciding = true;
@@ -1306,6 +1325,7 @@ async function renderDownload(id) {
     ${a.failed && a.failed.length ? `<p class="source warn"><b>${a.failed.length} file${a.failed.length === 1 ? '' : 's'} never arrived:</b> ${a.failed.map(esc).join(', ')}. Soulseek gave up on ${a.failed.length === 1 ? 'it' : 'them'}; search again in slskd to fetch ${a.failed.length === 1 ? 'it' : 'them'} into this folder.</p>` : ''}
     <div class="decisions">${mode === 'view' ? buttons.join('') : ''}</div>
     ${tools}${table}`;
+  placeMarks();
 
   const go = async (body, after) => {
     releaseAudio();
@@ -1682,8 +1702,8 @@ document.addEventListener('keydown', (ev) => {
   } else if ((ev.key === 'j' || ev.key === 'k') && onAlbum && !album.download) {
     const n = neighbours(album)[ev.key === 'k' ? 'next' : 'prev'];
     if (n) location.hash = `#/album/${n.id}`;
-  } else if (['1', '2', '3'].includes(ev.key) && onAlbum && mode === 'view') {
-    const b = view.querySelector(`[data-decide="${['keep_flac', 'keep_mp3', 'refetch'][Number(ev.key) - 1]}"]`);
+  } else if (['1', '2', '3'].includes(ev.key) && onAlbum && (mode === 'view' || mode === 'spectra')) {
+    const b = document.querySelector(`[data-decide="${['keep_flac', 'keep_mp3', 'refetch'][Number(ev.key) - 1]}"]`);
     if (b) b.click();
   }
 });
@@ -1694,6 +1714,7 @@ function route() {
   if (!state) return;
   const h = location.hash || '#/';
   let m;
+  $('decidebar').hidden = true;        // renderAlbum shows it again in spectrograms
   renderSelection();
   if ((m = /^#\/album\/(\d+)$/.exec(h))) return renderAlbum(Number(m[1]), true);
   if ((m = /^#\/download\/(\d+)$/.exec(h))) return renderDownload(Number(m[1]));

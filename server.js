@@ -329,6 +329,7 @@ async function streamFile(req, res, file) {
 // only pictures, and a file held open by one would fail a move on the NTFS drive.
 
 const SPECTRA = path.join(STATE, 'spectra');
+const SPECTRUM_TOP = 22050;       // Hz at the top of every picture; app.js draws its marks against the same
 const drawing = new Map();        // cache name -> { child, promise }
 const waiting = [];               // starts held back so no more than three draw at once
 let running = 0;
@@ -344,7 +345,8 @@ async function spectrum(file) {
   const real = await fsp.realpath(file).catch(() => null);
   if (!real || !AUDIO_ROOTS.some((r) => real.startsWith(r + '/'))) return 'refused';
   const st = await fsp.stat(real);
-  const name = crypto.createHash('sha1').update(`${real}|${st.size}|${st.mtimeMs}`).digest('hex') + '.png';
+  // v2: no legend, 0-22.05 kHz whatever the sample rate, so the page can mark the cut-off on it
+  const name = crypto.createHash('sha1').update(`v2|${real}|${st.size}|${st.mtimeMs}`).digest('hex') + '.png';
   const out = path.join(SPECTRA, name);
   await fsp.mkdir(SPECTRA, { recursive: true });
   if (fs.existsSync(out)) {
@@ -362,7 +364,9 @@ async function spectrum(file) {
     const tmp = `${out}.${process.pid}.tmp.png`;
     const ok = await new Promise((resolve) => {
       d.child = execFile(FFMPEG, ['-v', 'error', '-nostdin', '-y', '-i', real, '-lavfi',
-        'showspectrumpic=s=720x320:legend=1:mode=combined:win_func=bharris', '-frames:v', '1', tmp],
+        // shortcut: a file sampled below 44.1 kHz ignores stop and draws to its own top, so the page's
+        // marks would sit too low on it; read the rate with ffprobe if such files turn up
+        `showspectrumpic=s=1024x384:legend=0:mode=combined:win_func=bharris:stop=${SPECTRUM_TOP}`, '-frames:v', '1', tmp],
       { timeout: 120000 }, (err) => resolve(!err));
     });
     running--;

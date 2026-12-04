@@ -3,16 +3,16 @@ name: Sift
 description: Review queue for Soularr's FLACs; evidence first, then the decision.
 colors:
   signal-violet: "#5b4ce6"
-  signal-azure: "#2f7bea"
+  signal-azure: "#2b6cd4"
   signal-violet-dark: "#8b7cff"
   signal-azure-dark: "#4f9bff"
-  master-violet: "#7a55e8"
-  tape-amber: "#d0851a"
+  master-violet: "#7050e2"
+  tape-amber: "#985a08"
   master-violet-dark: "#a58bff"
   tape-amber-dark: "#f0b252"
   good: "#1f9d63"
-  warn: "#c07a12"
-  bad: "#d23f4f"
+  warn: "#925c08"
+  bad: "#c4303f"
   good-dark: "#45d08e"
   warn-dark: "#f0b252"
   bad-dark: "#ff6b7a"
@@ -204,6 +204,9 @@ A cool, low-chroma neutral base, one signal gradient, two format colours and thr
 - **Muted** (`muted` / `night-muted`): secondary text, counts, blurbs, table headings.
 - **Line** (`line` / `night-line`): every border and divider. Also the empty switch track and the placeholder behind images.
 
+### Text on colour
+Every fill carries its text at 4.5:1 or better. In light mode the fills are dark enough for white text, and each status or format colour is dark enough to read as text on its own 10% tint. In dark mode the fills are bright, so text on them (`--accent-text`) is the page's near-black ink, never white.
+
 ### Named Rules
 **The One Signal Rule.** The violet-to-azure gradient and its glow mark the element that is live or about to act. If two gradients compete in one view, one of them is wrong.
 
@@ -230,7 +233,7 @@ A cool, low-chroma neutral base, one signal gradient, two format colours and thr
 
 ## Layout
 
-A single column, centred, at most 900px wide (`main` pads 12px a side; the header and status line pad 16px). Lists are vertical stacks of album rows 8px apart. The album page is a header (cover, queue label, title, artist, totals), then the diagnosis, decisions, tools, and a three-column track table: FLAC | match | MP3, with a 22px middle column.
+A single column, centred, at most 900px wide (`main` pads 12px a side; the header and status line pad 16px). Lists are vertical stacks of album rows 8px apart. The album page is a header (cover, queue label, title, artist, totals), then the diagnosis, decisions, tools, and a three-column track table: MP3 | match | FLAC, with a 22px middle column.
 
 Fixed at the bottom is a **dock**, at most 760px wide and 8px from the edges and the safe area. It holds the player and the selection bar in one stack, so neither hides the other. The body reserves 128px at the bottom for it. The queue tabs are a sticky, horizontally scrolling strip under a frosted band that fades out at its edges.
 
@@ -280,7 +283,7 @@ Pills at 11px/500, 1px × 8px. Neutral badges are panel-2 with muted text. A sem
 - A missing cover shows a soft violet-to-azure tint with a ♪.
 
 ### Track table
-The core comparison. The FLAC column, a 22px match column, then the MP3 column, with a panel-2 uppercase header. The match mark is bold: good for the same recording, warn for a different one. Rows tint 4% violet on hover. Spectrograms sit in the same three columns on black, 8px radius.
+The core comparison. The MP3 column, a 22px match column, then the FLAC column, with a panel-2 uppercase header. The match mark is bold: good for the same recording, warn for a different one. Rows tint 4% violet on hover. Spectrograms sit in the same three columns on black, 8px radius.
 
 ### Inputs / Fields
 - **Style:** 11px radius, 1px line, 9px × 12px. Search and select sit on panel with the resting shadow; password and dialog selects sit on panel-2.
