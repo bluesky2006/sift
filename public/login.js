@@ -24,7 +24,10 @@ async function submit() {
     });
     if (r.ok) { location.href = '/app'; return; }
     const body = await r.json().catch(() => ({}));
-    err.textContent = body.error || 'Sign-in failed';
+    err.textContent = body.error || 'Sign-in failed. Try again.';
+    err.hidden = false;
+  } catch {
+    err.textContent = "Couldn't reach Sift. Check Tailscale and try again.";
     err.hidden = false;
   } finally {
     $('go').disabled = false;

@@ -21,13 +21,13 @@ const QUEUES = [
   ['suspect', 'Suspect FLAC', 'Most FLAC tracks stop short of the top of the spectrum, as a FLAC made from an MP3 does. Compare the spectrograms before deciding: some old or lo-fi recordings stop early too.'],
   ['different', 'Different or unconfirmed version', "The fingerprints don't prove the FLAC is the same recording as the MP3."],
   ['lineup', "Doesn't line up", 'Fewer tracks, a noticeably different length, or an MP3 folder shared with another album.'],
-  ['damaged', 'Damaged FLAC', 'Files fail flac -t, usually truncated downloads.'],
+  ['damaged', 'Damaged FLAC', 'Some files are damaged, usually because the download was cut short.'],
   ['look', 'Needs a look', "Something about the folders means Sift won't move it for you."],
-  ['health', 'Library health', 'Albums already in the Roon FLAC library with files that fail flac -t or stop short like a converted MP3, found by the nightly check. Nothing replaces them if you bin them.'],
+  ['health', 'Library health', 'Albums already in the Roon FLAC library with damaged files, or ones that stop short like a converted MP3, found by the nightly check. Nothing replaces them if you bin them.'],
   ['dupes', 'Library duplicates', 'Albums in both the Roon FLAC library and the MP3 library, matched by folder name. Keep FLAC puts the MP3 in the bin; Keep MP3 puts the FLAC in the bin.'],
   ['artwork', 'Missing artwork', 'Albums in the Roon FLAC library with no picture at all: none beside the files and none in them. '
     + 'Sift searches the Cover Art Archive, Apple and Deezer for pictures at least 1000 px after each check, and suggests the one that is surely this album; suggestions come first. '
-    + 'Look the suggestions over, then use them, or open an album to choose another. Each one can be undone from the bin.'],
+    + 'Look the suggestions over, then use them, or open an album to choose another. You can undo each one from the bin.'],
   ['arriving', 'Arriving', 'Imported in the last few hours; checked once Soularr has finished with them.'],
   ['downloads', 'Downloads', "Folders downloaded by hand in slskd. Soularr only imports what it fetched itself, so these wait here until you import them. "
     + 'Import asks Lidarr to move and rename the whole folder into the library in one go; the album then arrives in the queue like any other.'],
@@ -59,7 +59,7 @@ const DECISION_TEXT = {
   keep_flac: ['Keep FLAC', 'The FLAC moves into the Roon FLAC library and the MP3 goes in the bin.'],
   keep_mp3: ['Keep MP3', "The FLAC goes in the bin and Soularr won't fetch this album again."],
   refetch: ['Get a better FLAC', 'The FLAC goes in the bin and Soularr looks for another copy.'],
-  bin_album: ['Put in the bin', 'The album goes in the bin, and nothing replaces it. Undo is in the bin.'],
+  bin_album: ['Put in the bin', 'The album goes in the bin, and nothing replaces it. You can undo this from the bin.'],
   dismiss: ['Looks fine', "Sift won't raise this album again unless its files change."],
 };
 // library duplicates: both copies are already in Roon, and no Lidarr fetches either
@@ -130,15 +130,18 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 // ---- api -------------------------------------------------------------------
 
+const UNREACHABLE = "Couldn't reach Sift. Check Tailscale and try again.";
+const BROKE = 'Something went wrong in Sift. Try again.';
+
 async function api(path, body) {
   const opts = body === undefined ? {} : {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf || '' },
     body: JSON.stringify(body),
   };
-  const r = await fetch(path, opts);
+  const r = await fetch(path, opts).catch(() => { throw new Error(UNREACHABLE); });
   if (r.status === 401 && path !== '/api/bin/empty') { location.href = '/'; throw new Error('signed out'); }
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(data.error || `failed (${r.status})`), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(data.error || BROKE), { status: r.status });
   return data;
 }
 
@@ -264,6 +267,19 @@ function renderStatus() {
   $('binlink').textContent = state.bin.length ? `Bin (${gb(binBytes)})` : 'Bin';
 }
 
+// What a job's output says in plain words: the engine's "Couldn't …" and "skipped …" lines
+// without times or ids, else its last line
+function plain(output) {
+  const lines = String(output || '').split('\n').map((l) => l.replace(/^\d{4}-\d\d-\d\d [\d:]{8}\s+/, '').trim()).filter(Boolean);
+  const failed = lines.filter((l) => l.startsWith("Couldn't "));
+  const skipped = lines.filter((l) => l.startsWith('skipped '))
+    .map((l) => l.replace(/^skipped (\[\d+\])?:? */, ''))
+    .filter((l) => !failed.some((f) => f.includes(` for ${l.split(': ')[0]}: `)));
+  const said = [...failed, ...skipped.map((l) => `Skipped ${l}`)];
+  const last = lines[lines.length - 1] || 'The job failed. Try again.';
+  return said.length ? said.join('\n') : last[0].toUpperCase() + last.slice(1);
+}
+
 // Follows the running job to its end and returns it, or null if it can't be followed. A
 // second call while one is watching waits on the same one.
 let polling = null;
@@ -297,7 +313,7 @@ async function followJob() {
       misses = 0;
     } catch (e) {
       if (e.message === 'signed out') throw e;
-      if (++misses >= 10) return lost('Lost touch with Sift. Reload the page; History says how the job went.');
+      if (++misses >= 10) return lost('Lost touch with Sift. Close and reopen it; History says how the job went.');
       await new Promise((r) => setTimeout(r, 1500));
       continue;
     }
@@ -316,22 +332,22 @@ async function followJob() {
       if (job.ok && /^skipped /m.test(job.output)) {
         // some went ahead and some didn't: keep the bar open with what was skipped
         bar.hidden = false;
-        $('joboutput').textContent = job.output;
+        $('joboutput').textContent = plain(job.output);
         $('joboutput').hidden = false;
         $('jobclose').hidden = false;
       } else if (job.ok) {
         setTimeout(() => { bar.hidden = true; }, 2500);
         if (job.kind === 'art' || job.kind === 'art-many') artStamp = `?v=${Date.now().toString(36)}`;
-        const note = { 'art-many': 'Artwork written. Each album can be undone from the bin.', 'empty-bin': 'Bin emptied.', 'apply-staged': 'Approved. Each one can be undone from the bin.', art: 'Artwork written. Undo is in the bin.',
+        const note = { 'art-many': 'Artwork written. You can undo each album from the bin.', 'empty-bin': 'Bin emptied.', 'apply-staged': 'Approved. You can undo each one from the bin.', art: 'Artwork written. You can undo this from the bin.',
           undo: 'Undone. The album may take a few minutes to reappear, while Lidarr rescans.',
           download_import: 'Imported. The album is in Arriving until Sift checks it.', download_import_anyway: 'Imported. The album is in Arriving until Sift checks it.',
           download_add: 'Added to Lidarr, unmonitored, and the folder checked against it again.', download_release: 'Release changed, and the folder checked again.',
-          download_keep: 'Kept, in the Roon library. Undo is in the bin.', download_bin: 'The download is in the bin.' }[job.kind];
+          download_keep: 'Kept, in the Roon library. You can undo this from the bin.', download_keep_find: 'Kept. Soularr will look for a FLAC. You can undo this from the bin.', download_bin: 'The download is in the bin.' }[job.kind];
         if (note) toast(note, /bin/.test(note) && job.kind !== 'empty-bin' ? openBin : null);
       } else if (inline) {
         toast('The check failed. History has the error.');
       } else {
-        $('joboutput').textContent = job.output;
+        $('joboutput').textContent = plain(job.output);
         $('joboutput').hidden = false;
         $('jobclose').hidden = false;
       }
@@ -343,7 +359,7 @@ async function followJob() {
 }
 $('jobclose').onclick = () => { $('jobbar').hidden = true; };
 
-// Update becomes the progress: a spinner and 'Updating…' while the check runs
+// Check now becomes the progress: a spinner and 'Checking…' while the check runs
 let checkHtml = null;
 function checking(on) {
   const b = $('check');
@@ -351,7 +367,7 @@ function checking(on) {
   if (on === b.classList.contains('busy')) return;
   b.classList.toggle('busy', on);
   b.disabled = on;
-  b.innerHTML = on ? `<span class="spinner"></span>Updating…` : checkHtml;
+  b.innerHTML = on ? `<span class="spinner"></span>Checking…` : checkHtml;
 }
 
 // Stop playback and let go of the files before anything moves them.
@@ -414,7 +430,7 @@ function row(i) {
   }
   if (isNew(i)) badges.push('<span class="badge new">new</span>');
   if (i.flac) badges.push(`<span class="badge flac">FLAC ${esc(i.flac.fmt)} · ${i.flac.n}</span>`);
-  if (sortBy === 'arrived' && i.flac && i.flac.imported) badges.push(`<span class="badge" title="When the FLAC arrived">got ${day(i.flac.imported)}</span>`);
+  if (sortBy === 'arrived' && i.flac && i.flac.imported) badges.push(`<span class="badge" title="When the FLAC arrived">Arrived ${day(i.flac.imported)}</span>`);
   if (i.mp3) badges.push(`<span class="badge mp3">MP3 ${esc(i.mp3.fmt)} · ${i.mp3.n}</span>`);
   if (i.refetched) badges.push(`<span class="badge${i.refetched.checked ? '' : ' warn'}" title="Sent back to Soularr from Library health">Refetched ${day(i.refetched.on)}</span>`);
   else if (i.no_mp3) badges.push('<span class="badge warn">No MP3 to replace</span>');
@@ -633,7 +649,7 @@ async function renderArtwork(id, search = false) {
   view.innerHTML = `<div class="albumnav">${missing ? '<span></span>' : `<a href="${back}" class="back">${ic('previous')}Back to the album</a>`}${pager}</div>
     ${passHead({ cover, title: a.title, artist: a.artist, gate: missing ? 'Missing artwork' : 'Artwork online',
       segs: `<div class="seg totals"><span class="lbl">Files</span><span class="fig">${a.n} file${a.n === 1 ? '' : 's'}${a.year ? ` · ${esc(a.year)}` : ''} · ${missing ? 'Roon FLAC library' : a.kind === 'album' ? 'review queue' : 'download'}</span></div>` })}
-    <p class="diag">${missing ? 'No picture beside the files or in them.' : a.cover ? 'Whatever picture is there now goes in the bin when one is written.' : 'No picture yet.'} Choose one found online, or drop a JPEG or PNG on this page.
+    <p class="diag">${missing ? 'No picture beside the files or in them.' : a.cover ? 'Whatever picture is there now goes in the bin when one is written.' : 'No picture yet.'} Choose one found online, or use Set artwork from a file.
       Only pictures at least 1000 px are offered; ${a.small ? `${a.small} smaller one${a.small === 1 ? ' was' : 's were'} left out` : 'the picture is written at 1500 px at most'}.</p>
     <div class="tools">
       <button id="artsearch"${search ? ' disabled' : ''}>${search ? '<span class="spinner"></span>Searching…' : `${ic('refresh')}${a.searched ? 'Search again' : 'Find artwork online'}`}</button>
@@ -660,7 +676,7 @@ async function renderArtwork(id, search = false) {
     b.onclick = async () => {
       const c = a.cands[Number(b.dataset.use)];
       if (!await ask({ title: 'Write this picture into the files?', ok: 'Write artwork',
-        body: `The ${c.w} × ${c.h} picture from ${SOURCE_NOTE[c.source] || c.source} becomes the embedded picture in ${a.n} file${a.n === 1 ? '' : 's'} of ${a.artist} — ${a.title}, and a cover.jpg beside them. This can be undone from the bin.` })) return;
+        body: `The ${c.w} × ${c.h} picture from ${SOURCE_NOTE[c.source] || c.source} becomes the embedded picture in ${a.n} file${a.n === 1 ? '' : 's'} of ${a.artist} — ${a.title}, and a cover.jpg beside them. You can undo this from the bin.` })) return;
       if (location.hash !== `#/art/${id}`) return;
       if (missing) { tab = 'artwork'; localStorage.setItem('sift-tab', tab); }
       afterJob = back;
@@ -849,15 +865,16 @@ async function offerArt(file) {
   const { id, files, label } = artTarget;
   if (!await ask({ title: 'Write this picture into the files?', ok: 'Write artwork',
     body: `${file.name} (${gb(file.size)}) becomes the embedded picture in ${files} file${files === 1 ? '' : 's'} of ${label}, and a cover.jpg beside them. `
-      + 'Whatever was there before goes in the bin, so this can be undone.' })) return;
+      + 'Whatever was there before goes in the bin. You can undo this from the bin.' })) return;
   releaseAudio();
   // a Missing artwork album leaves the list once it has a picture: back to the list after
   if (/^#\/art\/\d/.test(location.hash)) afterJob = '#/';
   else if (/^#\/art\/[qd]/.test(location.hash)) afterJob = location.hash.replace('#/art/q', '#/album/').replace('#/art/d', '#/download/');
   try {
-    const r = await fetch(`/api/art/${id}`, { method: 'POST', headers: { 'Content-Type': file.type, 'X-CSRF': csrf || '' }, body: file });
+    const r = await fetch(`/api/art/${id}`, { method: 'POST', headers: { 'Content-Type': file.type, 'X-CSRF': csrf || '' }, body: file })
+      .catch(() => { throw new Error(UNREACHABLE); });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || `failed (${r.status})`);
+    if (!r.ok) throw new Error(data.error || BROKE);
     watchJob();
   } catch (e) { toast(e.message); }
 }
@@ -914,7 +931,7 @@ function cell(a, side, idx, rowIdx) {
     <span class="ttext"><span class="ttitle">${trackNo(a[side].tracks, t)}${esc(t.title || t.name)}</span>
     <span class="tmeta">${clock(t.secs)}<span class="tm-fmt"> · ${esc(t.fmt)}</span>${t.cutoff
       ? ` · <span class="${side === 'flac' && t.short ? 'low' : ''}" title="Highest frequency with sound">${side === 'flac' ? cutWords(t) : `to ${khz(t.cutoff)}`}</span>` : ''}${t.lufs != null
-      ? `<span class="tm-lufs"> · <span title="Integrated loudness">${t.lufs.toFixed(1)} LUFS</span></span>` : ''}</span>${damaged}${(a.dupe || showPaths) && a.paths && a.paths[side][idx]
+      ? `<span class="tm-lufs"> · <span title="Integrated loudness">loudness ${t.lufs.toFixed(1)} LUFS</span></span>` : ''}</span>${damaged}${(a.dupe || showPaths) && a.paths && a.paths[side][idx]
       ? `<span class="tpath">${esc(a.paths[side][idx])}</span>` : ''}${t.cutoff ? cutBar(t, side) : ''}</span></div>`;
 }
 
@@ -944,7 +961,7 @@ function toolbar(a, watch = '') {
     const dirty = pending.some((v, k) => v !== k);
     return `<div class="tools"><span class="hint">Move FLAC tracks with the arrows. Saving renumbers and renames the files.</span>
       ${a.mp3 ? `<button id="tmatch">${ic('sort')}Match MP3 order</button>` : ''}
-      <button id="tsave" class="primary" ${dirty ? '' : 'disabled'}>${ic('save')}Save order</button><button id="tcancel" class="ghost">${ic('check')}Done</button></div>`;
+      <button id="tsave" class="primary" ${dirty ? '' : 'disabled'}>${ic('save')}Save order</button><button id="tcancel" class="ghost">${dirty ? `${ic('x')}Cancel` : `${ic('check')}Done`}</button></div>`;
   }
   const b = [];
   if (hasBoth) b.push(`<button id="tpair" class="${a.diagnosis && a.diagnosis.suggest === 'pair' ? 'primary' : ''}">${ic('link')}Pair tracks by hand</button>`);
@@ -1144,7 +1161,7 @@ async function renderAlbum(id, keepMode = false) {
   // a refetched album replaces a library copy that is already in the bin
   const againText = ['Keep FLAC', 'The FLAC moves into the Roon FLAC library, in place of the copy it replaced, which is already in the bin.'];
   const binText = ['Put in the bin', "The FLAC goes in the bin, nothing replaces it, and Soularr won't fetch it again. "
-    + 'Undo is in the bin, and Watch puts it back on the wanted list.'];
+    + 'You can undo this from the bin, and Watch puts it back on the wanted list.'];
   const texts = a.dupe ? { ...DUPE_TEXT, refetch: refetchText } : a.health ? { ...DECISION_TEXT, refetch: refetchText }
     : a.refetched ? { ...DECISION_TEXT, keep_flac: againText, bin_album: binText }
     : a.no_mp3 ? { ...DECISION_TEXT, keep_flac: keepFlacText, bin_album: binText } : DECISION_TEXT;
@@ -1171,7 +1188,7 @@ async function renderAlbum(id, keepMode = false) {
   const arrow = ic('next');
   const totals = `<div class="totals"><span>${a.mp3 ? `MP3 ${esc(fmtOf('mp3'))}` : esc(a.health ? 'In the FLAC library' : a.refetched ? 'Refetched' : 'No MP3')}${arrow}FLAC ${esc(fmtOf('flac'))}</span>`
     + `<span>${a.mp3 && size('mp3') !== size('flac') ? `${esc(size('mp3'))}${arrow}` : ''}${esc(size('flac'))}</span>`
-    + `${when('flac') ? `<span>got ${a.mp3 && when('mp3') ? `${esc(when('mp3'))}${arrow}` : ''}${esc(when('flac'))}</span>` : ''}</div>`;
+    + `${when('flac') ? `<span>arrived ${a.mp3 && when('mp3') ? `${esc(when('mp3'))}${arrow}` : ''}${esc(when('flac'))}</span>` : ''}</div>`;
   // the pass's segments are the evidence: how many tracks match, where the sound stops, who sent it
   const fl = a.flac.tracks, cuts = fl.map((t) => t.cutoff).filter(Boolean).sort((x, y) => x - y);
   const sharp = fl.filter((t) => t.short).length;
@@ -1201,6 +1218,7 @@ async function renderAlbum(id, keepMode = false) {
     ${mode === 'view' || mode === 'spectra' ? `<div class="boardhead"><h3>Where the sound stops</h3>${mode === 'view' && a.flac && a.flac.tracks.length
       ? `<button id="tspectra">${ic('wave')}Spectrograms</button>` : ''}${state.suspect_hz ? `<p class="legend"><span class="key sharp"></span>Sharp cut
       <span class="key fade"></span>Gentle fade <span class="key line"></span>Sift's line, ${khz(state.suspect_hz)}</p>` : ''}</div>` : ''}
+    ${a.mp3 && mode !== 'order' ? '<p class="legend">✓ same recording · ≠ not matched</p>' : ''}
     ${toolsAbove ? toolbar(a, mode === 'view' ? watch : '') : ''}
     ${mode === 'order' ? orderTable(a) : alignedTable(a)}
     <div class="after">
@@ -1303,7 +1321,7 @@ async function renderAlbum(id, keepMode = false) {
   const on = (idOrSel, fn) => { const el = typeof idOrSel === 'string' ? $(idOrSel) : idOrSel; if (el) el.onclick = fn; };
   on('block', async () => {
     if (await ask({ title: `Block ${a.source.user}?`, ok: 'Block',
-      body: "Soularr won't download from them again. This album stays as it is; decide on it separately. You can undo it from the bin." })) {
+      body: "Soularr won't download from them again. This album stays as it is; decide on it separately. You can undo this from the bin." })) {
       tool0('/api/block', { id: a.id }, `${a.source.user} is blocked.`);
     }
   });
@@ -1332,9 +1350,9 @@ async function renderAlbum(id, keepMode = false) {
   });
   on('tsave', async () => {
     if (await ask({ title: 'Save the new order?', ok: 'Save order',
-      body: 'The FLAC files get new track numbers and filenames in this order. You can undo it from the bin.' })) {
+      body: 'The FLAC files get new track numbers and filenames in this order. You can undo this from the bin.' })) {
       mode = 'view';
-      const job = await tool({ tool: 'reorder', order: pending }, 'Tracks renumbered. Undo is in the bin.');
+      const job = await tool({ tool: 'reorder', order: pending }, 'Tracks renumbered. You can undo this from the bin.');
       // refused or failed: back to the edit, as it was
       if ((!job || !job.ok) && location.hash === `#/album/${a.id}`) { mode = 'order'; renderAlbum(a.id, true); }
     }
@@ -1349,10 +1367,10 @@ async function renderAlbum(id, keepMode = false) {
   });
   view.querySelectorAll('[data-bin]').forEach((b) => {
     b.onclick = async () => {
-      if (pending.some((v, k) => v !== k)) { toast('Save or undo the new order first.'); return; }
+      if (pending.some((v, k) => v !== k)) { toast('Save the new order first, or tap Cancel to drop it.'); return; }
       const t = a.flac.tracks[Number(b.dataset.bin)];
-      if (await ask({ title: 'Put this track in the bin?', ok: 'Put in bin',
-        body: `${t.title || t.name} (${clock(t.secs)}) moves to the bin. You can undo it from there.` })) {
+      if (await ask({ title: 'Put this track in the bin?', ok: 'Put in the bin',
+        body: `${t.title || t.name} (${clock(t.secs)}) moves to the bin. You can undo this from the bin.` })) {
         tool({ tool: 'bin_track', f: Number(b.dataset.bin) }, 'Track is in the bin.');
       }
     };
@@ -1400,7 +1418,7 @@ async function renderDownload(id) {
   album = { id: `d${a.id}`, download: true, flac: { tracks: a.tracks }, mp3: null, paths: { flac: a.paths },
     rows: a.tracks.map((_, k) => ({ m: null, f: k })) };
   document.title = `${a.title} · Sift`;
-  const who = a.inst === 'mp3' ? 'the MP3 Lidarr' : 'Lidarr-FLAC';
+  const who = a.inst === 'mp3' ? 'Lidarr-MP3' : 'Lidarr-FLAC';
   const lib = a.inst === 'mp3' ? 'the MP3 library' : "Lidarr-FLAC's library";
   const v = a.lidarr && !a.lidarr.error ? a.lidarr : null;
   const filed = v && v.album_id;
@@ -1419,8 +1437,8 @@ async function renderDownload(id) {
     release: ['Change release', 'Which release of the album these files are. Pick the one whose track count matches the folder.'],
     keep: ['Keep as is', `The folder moves into the Roon ${a.kind === 'mp3' ? 'MP3' : 'FLAC'} library as ${a.keep}, with its files and tags as they are.`
       + (a.allowed.includes('keep_find') ? ' Looking for a FLAC as well marks the album wanted in Lidarr-FLAC (adding it from MusicBrainz if need be), so Soularr fetches one and it comes through the review queue like any other.'
-        : ' Lidarr never hears of it.') + ' Undo is in the bin.'],
-    bin: ['Delete download', 'The folder goes in the bin. Nothing is deleted until you empty the bin, and Undo is there until then.'],
+        : ' Lidarr never hears of it.') + ' You can undo this from the bin.'],
+    bin: ['Put in the bin', 'The folder goes in the bin. Nothing is deleted until you empty the bin, and Undo is there until then.'],
   };
   const icon = { import: 'inbox', import_anyway: 'inbox', add: 'plus', release: 'list', keep: 'check', bin: 'trash' };
   // Change release corrects what Import will do rather than deciding anything, so it sits
@@ -1478,7 +1496,7 @@ async function renderDownload(id) {
           try { await api('/api/download', { id: a.id, action: d, password: pw }); afterJob = '#/'; watchJob(); return; } catch (e) {
             if (e.status !== 401) { toast(e.message); return; }
             if (e.message === 'not signed in') { location.href = '/'; return; }
-            error = 'Wrong password';
+            error = 'Wrong password.';
           }
         }
       }
@@ -1695,7 +1713,7 @@ $('seek').onchange = () => { active.currentTime = Number($('seek').value); seeki
 
 // ---- the bin -----------------------------------------------------------------
 
-const DECIDED = { keep_flac: 'Kept FLAC', keep_mp3: 'Kept MP3', refetch: 'Getting a better FLAC', bin_album: 'Album put in the bin',
+const DECIDED = { keep_flac: 'Kept FLAC', keep_mp3: 'Kept MP3', refetch: 'Refetched', bin_album: 'Album put in the bin',
   check: 'Check for new arrivals', adopted: 'Added from the shell', bin_track: 'Track put in the bin', reorder: 'FLAC tracks renumbered', block_user: 'Soulseek user blocked',
   strip_id3: 'ID3v1 tags cut off', art: 'Artwork written into the files', bin_download: 'Download put in the bin', import_download: 'Download imported by Lidarr (the folder left behind)', sleeve_file: 'Filed for Sleeve (Send to Soulseek)', cover: 'Cover fetched from the shell' };
 
@@ -1743,7 +1761,7 @@ function renderBin() {
         if (e.status === 409) { toast(e.message); await loadState(); renderBin(); return; }
         if (e.status !== 401) { toast(e.message); return; }
         if (e.message === 'not signed in') { location.href = '/'; return; }   // the session ran out
-        error = 'Wrong password';
+        error = 'Wrong password.';
       }
     }
   };
@@ -1754,10 +1772,10 @@ function renderBin() {
 // ---- history -----------------------------------------------------------------
 
 const OUTCOME = { bin: ['In the bin', ''], undone: ['Undone', 'muted'], emptied: ['Deleted for good', ''], failed: ['Failed', 'bad'] };
-const DECIDED_MANY = { 'apply-staged': 'Approve staged', check: 'Check', undo: 'Undo', 'empty-bin': 'Empty bin',
-  pair: 'Pair tracks', unpair: 'Forget a pair', one_album: 'One album', watch_on: 'Watch for a better FLAC',
+const DECIDED_MANY = { 'apply-staged': 'Approve', check: 'Check', undo: 'Undo', 'empty-bin': 'Empty bin',
+  pair: 'Pair tracks', unpair: 'Forget a pair', one_album: 'One album', watch_on: 'Watch for a better copy',
   watch_off: 'Stop watching', dismiss: 'Looks fine', downloads: 'List downloads', download_import: 'Import download',
-  download_import_anyway: 'Import download anyway', download_add: 'Add to Lidarr', download_release: 'Change release', download_keep: 'Keep download as is', download_bin: 'Bin download' };
+  download_import_anyway: 'Import download anyway', download_add: 'Add to Lidarr', download_release: 'Change release', download_keep: 'Keep download as is', download_bin: 'Download put in the bin', download_keep_find: 'Keep download and find a FLAC', 'art-many': 'Artwork for several albums' };
 
 async function renderHistory() {
   document.title = 'History · Sift';
@@ -1767,7 +1785,7 @@ async function renderHistory() {
   const t = h.totals;
   const tile = (n, label) => `<div class="tile"><span class="big">${n}</span><span>${label}</span></div>`;
   view.innerHTML = `<div class="qhead"><h2>History</h2></div>
-    <div class="tiles">${tile(t.flac, 'upgraded to FLAC')}${tile(t.mp3, 'kept as MP3')}${tile(t.refetch, 're-fetched')}${tile(gb(t.freed), `freed by emptying the bin${t.emptied ? ` (${t.emptied}×)` : ''}`)}</div>
+    <div class="tiles">${tile(t.flac, 'upgraded to FLAC')}${tile(t.mp3, 'kept as MP3')}${tile(t.refetch, 'refetched')}${tile(gb(t.freed), `freed by emptying the bin${t.emptied ? ` (${t.emptied}×)` : ''}`)}</div>
     <p class="blurb">Decisions still in the bin count, and so do those deleted for good. Undone ones don't.</p>
     ${h.events.length ? `<div class="board">${h.events.map((e) => {
     const [word, cls] = OUTCOME[e.outcome];
@@ -1905,11 +1923,11 @@ $('pwform').onsubmit = async (ev) => {
       body: JSON.stringify({ current: $('pwcurrent').value, password: $('pwnew').value }),
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) { fail(data.error ? data.error[0].toUpperCase() + data.error.slice(1) + '.' : `Failed (${r.status}).`); return; }
+    if (!r.ok) { fail(data.error || BROKE); return; }
     csrf = (await api('/api/csrf')).csrf;
     $('pwdialog').close();
     toast('Password changed. Other devices have been signed out.');
-  } catch { fail("Couldn't reach Sift."); }
+  } catch { fail(UNREACHABLE); }
   finally { $('pwsave').disabled = false; }
 };
 $('logout').onclick = async () => { await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF': csrf || '' } }); location.href = '/'; };

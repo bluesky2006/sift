@@ -563,7 +563,7 @@ def item_from_hold(k, h):
     return suspect({
         "id": int(k), "artist": h["artist"], "title": h["title"], "queue": "damaged",
         "status": "damaged",
-        "reasons": [f"{len(broken)} FLAC file(s) fail flac -t",
+        "reasons": [fm.count(len(broken), "FLAC file is damaged", "FLAC files are damaged"),
                     "Held in FLAC-damaged; the MP3 is the copy in Roon"],
         "allowed": (["keep_mp3"] if mp3_files else []) + ["refetch", "watch"],
         "watch": h.get("watch", True),
@@ -578,7 +578,7 @@ def item_from_hold(k, h):
         "foreign": False,
         "reorder": len({os.path.dirname(p) for p in flac_files}) == 1,
         "_status": "damaged",
-        "_reasons": [f"{len(broken)} FLAC file(s) fail flac -t",
+        "_reasons": [fm.count(len(broken), "FLAC file is damaged", "FLAC files are damaged"),
                      "Held in FLAC-damaged; the MP3 is the copy in Roon"],
         "cover": main, "covers": sides,
         "_do": {"flac_dir": None, "dest": None, "mp3_dirs": h["mp3_dirs"],
@@ -612,7 +612,7 @@ def diagnose(item):
     if not unmatched and pairs and do.get("shared_ok"):
         d = {"kind": "shared", "suggest": "keep_flac",
              "text": f"Every file in the MP3 folder matches this FLAC, so the folder is this album even though "
-                     f"the MP3 Lidarr files some of it under another. Keep FLAC bins the whole folder."}
+                     f"Lidarr-MP3 has some of it under another album. Keep FLAC bins the whole folder."}
     elif len(flac) < len(mp3) and unmatched:
         names = ", ".join(name(t) for t in unmatched[:3]) + ("…" if len(unmatched) > 3 else "")
         d = {"kind": "missing", "suggest": "refetch",
@@ -681,7 +681,7 @@ def apply_overrides(item, ov):
     item["pairs"] = pairs
     item["reasons"] = list(item["_reasons"])
     if forced:
-        item["reasons"].append(f"{len(forced)} track pair(s) set by hand")
+        item["reasons"].append(fm.count(len(forced), "track pair", "track pairs") + " set by hand")
     # hand pairing can confirm an album the fingerprints could not, or unconfirm one
     if item["_status"] in ("retire", "unconfirmed") and pairs:
         all_same = all(p["same"] for p in pairs)
@@ -914,13 +914,13 @@ def item_from_dupe(d, owners):
     mp3_s = round(sum(fm.duration(p) or 0 for p in mp3_files), 1)
     reasons = []
     if broken:
-        reasons.append(f"{len(broken)} FLAC file(s) fail flac -t")
+        reasons.append(fm.count(len(broken), "FLAC file is damaged", "FLAC files are damaged"))
     if len(d["mp3_dirs"]) > 1:
         reasons.append(f"{len(d['mp3_dirs'])} MP3 folders have this name")
     if len(flac_files) < len(mp3_files):
-        reasons.append("FLAC has fewer tracks")
+        reasons.append("The FLAC has fewer tracks")
     if odd:
-        reasons.append(f"{len(odd)} MP3 track(s) not fingerprint-matched")
+        reasons.append(fm.count(len(odd), "MP3 track doesn't", "MP3 tracks don't") + " match by fingerprint")
     if not reasons:
         reasons.append("Every track matches, and every FLAC file decodes cleanly")
     reasons.append("Both copies are in the Roon library already")
@@ -1048,7 +1048,7 @@ def health_items(taken):
             continue                          # changed since: the next night looks again
         iid = HEALTH_BASE + zlib.crc32(path.encode()) % 100_000_000
         artist, title = os.path.relpath(path, CONF["flac_dest"]).split(os.sep)
-        reasons = ([f"{rec['damaged']} FLAC file(s) with damaged audio"] if rec["damaged"] else []) \
+        reasons = ([fm.count(rec["damaged"], "FLAC file is damaged", "FLAC files are damaged")] if rec["damaged"] else []) \
             + ["Already in the Roon FLAC library; no MP3 is involved"]
         main, sides = covers(iid, [path], files, [], [])
         key = moved.get(path)
@@ -1242,7 +1242,7 @@ def notify(items):
              for i in sorted(new, key=lambda i: (i["queue"] != "ready", i["artist"].casefold()))]
     body = lines[:40] + ([f"…and {len(lines) - 40} more"] if len(lines) > 40 else [])
     if outcomes:
-        body += ["", "Re-fetched:"] + [t for _, t in outcomes]
+        body += ["", "Refetched:"] + [t for _, t in outcomes]
     days = fm.load_json(SETTINGS, {}).get("retention_days")
     if days:
         old = older_than(fm.load_json(BIN, {"entries": []})["entries"], days)
@@ -1612,7 +1612,7 @@ def undo_problems(entry, entries):
     later = [e for e in after if entry.get("album_id") is not None and touches(entry) and touches(e)
              and e.get("album_id") == entry["album_id"]]
     if later:
-        return [f"undo the later {later[-1]['decision']} on this album ({later[-1]['label']}) first"]
+        return [f"undo the later {decision_name(later[-1]['decision'])} on this album first"]
     problems = []
     for o in entry["ops"]:
         if o.get("reversed"):
@@ -1833,7 +1833,7 @@ def dupe_keep_flac(item, en):
     """The FLAC is already in the library, so only the MP3 moves: into the bin."""
     do = item["_do"]
     if len(do["mp3_dirs"]) != 1:
-        raise RuntimeError("several MP3 folders have this name; decide in the shell")
+        raise RuntimeError("several MP3 folders have this name, so Sift can't tell which to move")
     en.to_bin(do["mp3_dirs"][0])
     if do["mp3_id"]:
         en.monitor("mp3", do["mp3_id"], False)
@@ -2045,7 +2045,7 @@ def mark_wanted(album_id, on):
 def find_item(album_id):
     items = fm.load_json(QUEUE, {}).get("items", [])
     if sum(1 for i in items if i["id"] == album_id) > 1:  # two duplicate folders hashed alike
-        raise SystemExit(f"two albums share id {album_id}; decide one from the shell")
+        raise SystemExit(f"Sift can't tell two albums apart, so it won't act on either (id {album_id})")
     for i in items:
         if i["id"] == album_id:
             return i
@@ -2070,12 +2070,20 @@ def watch(item, on):
     log(f"watch {'on' if on else 'off'}: {item['artist']} — {item['title']}")
 
 
+DECISION_NAMES = {"keep_flac": "Keep FLAC", "keep_mp3": "Keep MP3", "refetch": "Get a better FLAC",
+                  "bin_album": "Put in the bin", "dismiss": "Looks fine"}
+
+
+def decision_name(d):
+    return DECISION_NAMES.get(d, d.replace("_", " "))
+
+
 def decide(item, decision):
     if decision not in item["allowed"]:
-        raise RuntimeError(f"{decision} is not available for this album")
+        raise RuntimeError(f"{decision_name(decision)} is not available for this album")
     sig = item["_do"].get("files_sig")
     if sig and files_sig(item["_do"]) != sig:
-        raise RuntimeError("its files have changed since they were checked: press Update, then decide again")
+        raise RuntimeError("its files have changed since they were checked: press Check now, then decide again")
     en = Entry(decision, item)
     table = {"dupe": DUPE_DECISIONS, "health": {"bin_album": health_bin, "refetch": health_refetch}}.get(item["_do"].get("kind"), DECISIONS)
     try:
@@ -2092,8 +2100,11 @@ def decide(item, decision):
             save_entry(en.d)
         else:
             drop_journal(en.d)
-        log(f"FAILED {decision} {en.d['label']}: {e}"
-            + (f" - rollback problems: {errors}" if errors else " - rolled back"))
+        if errors:
+            log(f"rollback problems: {errors}")
+        why = " ".join(str(e).split()).rstrip(".")      # one line: the app shows it as it is
+        log(f"Couldn't {decision_name(decision)} for {item['artist']} — {item['title']}: {why}. "
+            + ("Not everything went back; Undo in the bin finishes it." if failed else "Nothing moved."))
         raise
     save_entry(en.d)
     log(f"{decision}: {en.d['label']}")
@@ -2472,12 +2483,12 @@ def import_block(item, force=False):
     if item["kind"] == "none":
         return "No audio files in the folder"
     if item.get("damaged"):
-        return f"{item['damaged']} FLAC file{'s' if item['damaged'] != 1 else ''} fail flac -t"
+        return fm.count(item["damaged"], "FLAC file is damaged", "FLAC files are damaged")
     if not v:
         return item.get("blocked") or "Lidarr can't see the folder"
     if v.get("error"):
         return v["error"]
-    who = "Lidarr-FLAC" if item["inst"] == "flac" else "the MP3 Lidarr"
+    who = "Lidarr-FLAC" if item["inst"] == "flac" else "Lidarr-MP3"
     if v["albums"] == 0:
         return f"{who} doesn't know this album" + (": add it first" if item.get("add") else ", and MusicBrainz has nothing to add" + (": keep it as is" if keep_dest(item) else ""))
     if v["albums"] > 1:
@@ -2517,7 +2528,7 @@ def item_from_download(name, folder, files, busy, source):
     }
     if inst and not busy and not item["damaged"]:
         if not CONF["downloads_in"].get(inst):
-            item["blocked"] = ("The MP3 Lidarr can't see the downloads folder" if inst == "mp3"
+            item["blocked"] = ("Lidarr-MP3 can't see the downloads folder" if inst == "mp3"
                                else "Lidarr-FLAC can't see the downloads folder")
         else:
             v = lidarr_view(inst, name, folder, files)
@@ -2618,15 +2629,15 @@ def scan_downloads():
 def find_download(item_id):
     items = fm.load_json(DOWNLOADS, {}).get("items", [])
     if sum(1 for i in items if i["id"] == item_id) > 1:   # two folder names hashed alike
-        raise SystemExit(f"two downloads share id {item_id}; rename one folder, then press Update")
+        raise SystemExit(f"two downloads share id {item_id}; rename one folder, then press Check now")
     for i in items:
         if i["id"] == item_id:
             if not os.path.isdir(i["_dir"]):
-                raise SystemExit("that download folder is gone; press Update")
+                raise SystemExit("that download folder is gone; press Check now")
             if os.path.basename(i["_dir"]) in sleeve_claims():
-                raise SystemExit("Sleeve is handling that download (Send to Soulseek); press Update")
+                raise SystemExit("Sleeve is handling that download (Send to Soulseek); press Check now")
             return i
-    raise SystemExit(f"download {item_id} is not listed; press Update")
+    raise SystemExit(f"download {item_id} is not listed; press Check now")
 
 
 def wait_command(inst, cmd_id, minutes=15):
@@ -2702,7 +2713,7 @@ def download_import(item, force=False):
     """One ManualImport for the whole folder, importMode move, checked again first."""
     inst, name, folder, files = item["inst"], item["name"], item["_dir"], item["_files"]
     if fm.folder_audio([folder]) != files:
-        raise RuntimeError("the folder's files have changed since it was listed: press Update, then try again")
+        raise RuntimeError("the folder's files have changed since it was listed: press Check now, then try again")
     if force and not item.get("force_ok"):
         raise RuntimeError("Import anyway can't get past what blocks this one")
     fresh = dict(item, lidarr=lidarr_view(inst, name, folder, files))
@@ -2734,9 +2745,9 @@ def download_import(item, force=False):
             en.d["label"] += (f" (partly imported: {len(files) - len(left)} of {len(files)} files)" if len(left) < len(files)
                               else " (Lidarr was still importing when Sift stopped waiting)")
             save_entry(en.d)
-            raise RuntimeError(why + ". It is recorded in the bin; look in Lidarr's Activity, then press Update")
+            raise RuntimeError(why + ". It is recorded in the bin; look in Lidarr's Activity, then press Check now")
         drop_journal(en.d)
-        raise RuntimeError(why + ". Nothing is recorded; look in Lidarr's Activity, then press Update")
+        raise RuntimeError(why + ". Nothing is recorded; look in Lidarr's Activity, then press Check now")
     # the folder is left holding cover art and the like: into the bin, so nothing is deleted here
     if os.path.isdir(folder):
         en.to_bin(folder)
@@ -2840,7 +2851,7 @@ def download_keep(item, find=False):
     if not dest:
         raise RuntimeError("Keep as is is only for an MP3 folder, or a FLAC one Lidarr and MusicBrainz can't place")
     if fm.folder_audio([item["_dir"]]) != item["_files"]:
-        raise RuntimeError("the folder's files have changed since it was listed: press Update, then try again")
+        raise RuntimeError("the folder's files have changed since it was listed: press Check now, then try again")
     if os.path.exists(dest):
         raise RuntimeError(f"already in the library: {item['keep']}")
     album = flac_wanted(item) if find else None   # before anything moves: it can refuse
@@ -3004,7 +3015,7 @@ def set_art(item, upload):
     if not files:
         raise SystemExit("no files to write the picture into")
     if any(t.get("damaged") for t in (item.get("tracks") or (item.get("flac") or {}).get("tracks") or [])):
-        raise SystemExit("some files fail flac -t; nothing is written into damaged files")
+        raise SystemExit("Some files are damaged, and nothing is written into damaged files")
     data, (w, h) = art_bytes(real)
     label = f"{item['artist']} — {item['title']}"
     en = Entry("art", {"id": item["id"], "artist": item["artist"], "title": item["title"]})
@@ -3184,14 +3195,14 @@ def find_art_item(item_id):
     """A Missing artwork album, in the shape set_art() takes: its FLAC side is its files."""
     items = [i for i in fm.load_json(ARTWORK, {}).get("items", []) if i["id"] == item_id]
     if len(items) > 1:                                    # two folders hashed alike
-        raise SystemExit(f"two albums share id {item_id}; set this one's artwork from the shell")
+        raise SystemExit(f"Sift can't tell two albums apart, so it won't write to either (id {item_id})")
     if not items:
-        raise SystemExit(f"album {item_id} is not in Missing artwork; press Update")
+        raise SystemExit(f"album {item_id} is not in Missing artwork; press Check now")
     i = items[0]
     if not os.path.isdir(i["_dir"]):
-        raise SystemExit("that album's folder is gone; press Update")
+        raise SystemExit("that album's folder is gone; press Check now")
     if (fm.load_json(HEALTH, {}).get("albums", {}).get(i["_dir"]) or {}).get("damaged"):
-        raise SystemExit("some files fail flac -t; nothing is written into damaged files")
+        raise SystemExit("Some files are damaged, and nothing is written into damaged files")
     files = [p for p in fm.folder_audio([i["_dir"]]) if p.lower().endswith((".flac", ".mp3"))]
     return {"id": i["id"], "artist": i["artist"], "title": i["folder"], "_files": {"flac": files}}
 

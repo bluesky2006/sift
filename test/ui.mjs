@@ -388,7 +388,7 @@ try {
   check(said.includes('FLAC is the 2012 reissue; MP3 is the 1971 original.'), `details say which release is which (${said})`);
   await page.click('#facts summary');
   check(await page.locator('#facts tr.differ').count() === 3, 'differences are highlighted: release, year, label');
-  check((await page.locator('.totals').textContent()) === 'MP3 16/44.1FLAC 16/44.11 trk · 1:00got 12 Jan 201917 Sep 2026',
+  check((await page.locator('.totals').textContent()) === 'MP3 16/44.1FLAC 16/44.11 trk · 1:00arrived 12 Jan 201917 Sep 2026',
     'the pass says what each side is, and when each arrived');
   check((await page.locator('#facts').textContent()).includes('17 Sep 2026, 08:11'), 'release details give the full date and time');
   check((await page.locator('#facts').textContent()).includes('R2 1234'), 'catalogue number from the tags');
@@ -645,7 +645,7 @@ try {
   await page.fill('#dpassword', 'not-the-password');
   await page.click('#dok');
   await page.waitForSelector('#derror:visible', { timeout: 5000 }).catch(() => {});
-  check((await page.locator('#derror').textContent()) === 'Wrong password' && await page.locator('#dialog').isVisible()
+  check((await page.locator('#derror').textContent()) === 'Wrong password.' && await page.locator('#dialog').isVisible()
     && !calls().some((c) => c.endsWith(' empty-bin')), 'a wrong password empties nothing, and asks again');
   // the browser logs the refusal (a 401) as a console error: expected here
   errors.splice(0, errors.length, ...errors.filter((m) => !m.includes('status of 401')));
@@ -686,7 +686,7 @@ try {
     && (await page.locator('#q-downloads .badge', { hasText: 'from seeder' }).count()) === 1, 'the Downloads tab lists a download with why it waits and who it came from');
   await page.click('#q-downloads a.row');
   await page.waitForSelector('[data-act="add"]');
-  check((await page.locator('.decisions button').allTextContents()).join('|') === 'Add to Lidarr|Delete download', 'a download Lidarr does not know offers Add and Delete');
+  check((await page.locator('.decisions button').allTextContents()).join('|') === 'Add to Lidarr|Put in the bin', 'a download Lidarr does not know offers Add and Put in the bin');
   check((await page.locator('.trow').count()) === 1 && (await page.locator('.trow .badge.warn').textContent()) === 'no track'
     && (await page.locator('.reasons li', { hasText: 'MusicBrainz has Someone — Found It (2020), ep' }).count()) === 1, 'each file shows how Lidarr would file it, and what Add would add');
   await page.click('.trow .play');
@@ -701,7 +701,7 @@ try {
   await page.click('[data-act="bin"]');
   await page.click('#dok');
   await page.waitForTimeout(1500);
-  check(calls().some((c) => c.endsWith('download 700000001 bin')) && (location => true)(), 'Delete download is sent');
+  check(calls().some((c) => c.endsWith('download 700000001 bin')) && (location => true)(), 'Put in the bin is sent');
 
   console.log('artwork');
   await page.goto(BASE + '/app#/album/2');

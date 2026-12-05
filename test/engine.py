@@ -286,7 +286,7 @@ names = sorted(os.listdir(d))
 for n, name in enumerate(names, 1):
     m = mutagen.File(f"{d}/{name}", easy=True); m["tracknumber"] = str(n); m.save()
 tool_item = {"id": 5, "artist": "Tools", "title": "Alb", "queue": "different", "status": "unconfirmed",
-    "_status": "unconfirmed", "_reasons": ["1 MP3 track(s) not fingerprint-matched"],
+    "_status": "unconfirmed", "_reasons": ["1 MP3 track doesn't match by fingerprint"],
     "allowed": ["keep_flac", "keep_mp3", "refetch", "watch"], "watch": True, "reorder": True,
     "pairs": [{"m": 0, "f": 0, "sim": .97, "same": True}, {"m": 1, "f": 2, "sim": .97, "same": True},
               {"m": 2, "f": 3, "sim": .6, "same": False}],
@@ -1141,7 +1141,7 @@ fresh = items["Fresh Album"]
 check(fresh["allowed"] == ["import", "bin"] and fresh["lidarr"]["artist"] == "Art" and fresh["lidarr"]["unmapped"] == 0
       and fresh["artist"] == "Art" and fresh["title"] == "Fresh", "a folder Lidarr can file offers Import, named as Lidarr would file it")
 check(items["Mixed"]["allowed"] == ["bin"] and "both FLAC and MP3" in items["Mixed"]["blocked"], "a folder mixing FLAC and MP3 is refused")
-check(items["Mp3 Only"]["allowed"] == ["bin"] and "MP3 Lidarr" in items["Mp3 Only"]["blocked"], "an MP3 folder waits until the MP3 Lidarr can see the downloads folder")
+check(items["Mp3 Only"]["allowed"] == ["bin"] and "Lidarr-MP3" in items["Mp3 Only"]["blocked"], "an MP3 folder waits until Lidarr-MP3 can see the downloads folder")
 unknown = items["Unknown"]
 check(unknown["allowed"] == ["add", "bin"] and "add it first" in unknown["blocked"] and unknown["add"]["title"] == "Found It"
       and unknown["artist"] == "Someone", "an album Lidarr doesn't know offers Add, with what MusicBrainz found")
@@ -1205,7 +1205,7 @@ check(raised and "1 of 2 files still in the folder" in raised and "recorded in t
 S.download(items["Mixed"]["id"], "bin")
 entry = load(f"{STATE}/bin.json")["entries"][-1]
 check(entry["decision"] == "bin_download" and not os.path.exists(f"{DL}/Mixed")
-      and os.path.isfile(f"{T}/slskd/Sift-bin/{entry['id']}/downloads/Mixed/01.flac"), "Delete download puts the folder in the bin")
+      and os.path.isfile(f"{T}/slskd/Sift-bin/{entry['id']}/downloads/Mixed/01.flac"), "Put in the bin puts the folder in the bin")
 S.lidarr = real_lidarr
 r = sift("undo", entry["id"])
 check(r.returncode == 0 and os.path.isfile(f"{DL}/Mixed/01.flac"), "and Undo brings it back")

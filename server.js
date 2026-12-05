@@ -86,7 +86,7 @@ async function readRaw(req, limit) {
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > limit) throw new BadBody('picture too large (12 MB at most)');
+    if (size > limit) throw new BadBody('The picture is too large: 12 MB at most.');
     chunks.push(c);
   }
   return Buffer.concat(chunks);
@@ -449,23 +449,23 @@ async function handle(req, res) {
     return json(res, 403, { error: 'refused' });
   }
   if (p === '/api/auth/setup' && req.method === 'POST') {
-    if (a) return json(res, 409, { error: 'already configured' });
+    if (a) return json(res, 409, { error: 'A password is already set. Reload to sign in.' });
     const body = await readBody(req);
     if (typeof body.password !== 'string' || body.password.length < 12) {
-      return json(res, 400, { error: 'password must be at least 12 characters' });
+      return json(res, 400, { error: 'The password must be at least 12 characters.' });
     }
     const created = await auth.setPassword(body.password);
-    if (!created) return json(res, 409, { error: 'already configured' });
+    if (!created) return json(res, 409, { error: 'A password is already set. Reload to sign in.' });
     audit({ event: 'setup' });
     return json(res, 200, { ok: true }, { 'Set-Cookie': cookie(auth.makeSession(created)) });
   }
   if (p === '/api/auth/login' && req.method === 'POST') {
-    if (!auth.startAttempt(req.socket.remoteAddress)) return json(res, 429, { error: 'too many attempts, wait 5 minutes' });
+    if (!auth.startAttempt(req.socket.remoteAddress)) return json(res, 429, { error: 'Too many attempts. Wait 5 minutes.' });
     const body = await readBody(req);
     await new Promise((r) => setTimeout(r, 500));
     if (!a || typeof body.password !== 'string' || !auth.verifyPassword(body.password, a)) {
       audit({ event: 'login-failed', ip: req.socket.remoteAddress });
-      return json(res, 401, { error: 'wrong password' });
+      return json(res, 401, { error: 'Wrong password.' });
     }
     auth.clearFailures(req.socket.remoteAddress);
     audit({ event: 'login', ip: req.socket.remoteAddress });
@@ -476,7 +476,7 @@ async function handle(req, res) {
     // JotScribe and Switchboard, on the same IP, as the same site, so SameSite alone would
     // let a page there sign every device out
     if (authed) {
-      if (!auth.validCsrf(req.headers['x-csrf'], sid, a)) return json(res, 403, { error: 'bad csrf token' });
+      if (!auth.validCsrf(req.headers['x-csrf'], sid, a)) return json(res, 403, { error: 'Reload Sift and try again.' });
       await auth.endSessions(a);
       audit({ event: 'logout', ip: req.socket.remoteAddress });
     }
@@ -491,20 +491,20 @@ async function handle(req, res) {
   if (p === '/api/auth/password' && req.method === 'POST') {
     // a new password: CSRF, then the current one through the sign-in lockout, so a stolen
     // session can't guess it. Every other device is signed out; this one gets a fresh session.
-    if (!auth.validCsrf(req.headers['x-csrf'], sid, a)) return json(res, 403, { error: 'bad csrf token' });
+    if (!auth.validCsrf(req.headers['x-csrf'], sid, a)) return json(res, 403, { error: 'Reload Sift and try again.' });
     const body = await readBody(req);
     if (typeof body.password !== 'string' || body.password.length < 12) {
-      return json(res, 400, { error: 'password must be at least 12 characters' });
+      return json(res, 400, { error: 'The password must be at least 12 characters.' });
     }
-    if (!auth.startAttempt(req.socket.remoteAddress)) return json(res, 429, { error: 'too many attempts, wait 5 minutes' });
+    if (!auth.startAttempt(req.socket.remoteAddress)) return json(res, 429, { error: 'Too many attempts. Wait 5 minutes.' });
     await new Promise((r) => setTimeout(r, 500));
     if (typeof body.current !== 'string' || !auth.verifyPassword(body.current, a)) {
       audit({ event: 'password-change-failed', ip: req.socket.remoteAddress });
-      return json(res, 401, { error: 'wrong current password' });
+      return json(res, 401, { error: 'Wrong current password.' });
     }
     auth.clearFailures(req.socket.remoteAddress);
     const changed = await auth.changePassword(body.password);
-    if (!changed) return json(res, 409, { error: 'no password is set' });
+    if (!changed) return json(res, 409, { error: 'No password is set. Reload Sift.' });
     audit({ event: 'password-changed', ip: req.socket.remoteAddress });
     return json(res, 200, { ok: true }, { 'Set-Cookie': cookie(auth.makeSession(changed)) });
   }
@@ -548,7 +548,7 @@ async function handle(req, res) {
   if ((m = /^\/api\/album\/(\d+)$/.exec(p)) && req.method === 'GET') {
     const q = await readState('queue.json', { items: [] });
     const item = q.items.find((i) => i.id === Number(m[1]));
-    if (!item) return json(res, 404, { error: 'not in the queue' });
+    if (!item) return json(res, 404, { error: 'This album is no longer in the queue.' });
     // Every album says where each file lives, as the path inside its music folder
     // ("FLAC/Artist/Album/01.flac"): never the absolute path, and nothing outside the roots.
     // The page shows them for Library duplicates, and elsewhere only when asked to.
@@ -579,7 +579,7 @@ async function handle(req, res) {
   if ((m = /^\/api\/download\/(\d+)$/.exec(p)) && req.method === 'GET') {
     const d = await readState('downloads.json', { items: [] });
     const item = d.items.find((i) => i.id === Number(m[1]));
-    if (!item) return json(res, 404, { error: 'not listed' });
+    if (!item) return json(res, 404, { error: 'That is no longer listed.' });
     // the folder's name and each file's name inside it are the only paths shown
     const inside = (f) => (f.startsWith(item._dir + '/') ? path.relative(path.dirname(item._dir), f) : null);
     return json(res, 200, { ...pub(item), paths: (item._files || []).map(inside) });
@@ -589,7 +589,7 @@ async function handle(req, res) {
   // found, as sizes, sources and names, no paths
   if ((m = /^\/api\/artwork\/([qd]?\d+)$/.exec(p)) && req.method === 'GET') {
     const a = await artFor(m[1]);
-    if (!a) return json(res, 404, { error: 'not listed' });
+    if (!a) return json(res, 404, { error: 'That is no longer listed.' });
     const item = a.kind === 'artwork' ? (await artworkList()).items.find((i) => i.id === a.id)
       : { id: a.id, artist: a.artist, title: a.title, year: a.year, n: a.n, cover: a.cover };
     const s = (await artwork.read()).albums[a.key] || {};
@@ -640,24 +640,24 @@ async function handle(req, res) {
   if (req.method === 'POST') {
     if (!auth.validCsrf(req.headers['x-csrf'], sid, a)) {
       audit({ event: 'csrf-rejected', path: p });
-      return json(res, 403, { error: 'bad CSRF token' });
+      return json(res, 403, { error: 'Reload Sift and try again.' });
     }
-    const busy = () => json(res, 409, { error: 'another job is still running' });
+    const busy = () => json(res, 409, { error: 'Another job is still running. Try again when it finishes.' });
     if ((m = /^\/api\/art\/(\d+)$/.exec(p))) {
       // artwork for an album or a download: the picture's bytes are the one thing the browser
       // sends that isn't an id. Saved under STATE/uploads; the engine reads it from there only.
       const id = Number(m[1]);
       const type = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-      if (!ART_TYPES[type]) { req.resume(); return json(res, 415, { error: 'a JPEG or PNG, please' }); }
+      if (!ART_TYPES[type]) { req.resume(); return json(res, 415, { error: 'Use a JPEG or PNG.' }); }
       const q = await readState('queue.json', { items: [] });
       const d = await readState('downloads.json', { items: [] });
       const w = await readState('artwork.json', { items: [] });
       const item = q.items.find((i) => i.id === id && i.flac && i.flac.tracks.length)
         || d.items.find((i) => i.id === id && !i.busy && i.tracks.length)
         || w.items.find((i) => i.id === id);
-      if (!item) { req.resume(); return json(res, 404, { error: 'nothing to write it into' }); }
+      if (!item) { req.resume(); return json(res, 404, { error: 'There are no files to write the picture into.' }); }
       const bytes = await readRaw(req, ART_LIMIT);
-      if (!bytes.length) return json(res, 400, { error: 'no picture' });
+      if (!bytes.length) return json(res, 400, { error: 'That picture is empty.' });
       const dir = path.join(STATE, 'uploads');
       await fsp.mkdir(dir, { recursive: true });
       const file = path.join(dir, `${id}-${Date.now().toString(36)}.${ART_TYPES[type]}`);
@@ -675,9 +675,9 @@ async function handle(req, res) {
       if (!Number.isInteger(id) || !DECISIONS.has(body.decision)) return json(res, 400, { error: 'bad decision' });
       const q = await readState('queue.json', { items: [] });
       const item = q.items.find((i) => i.id === id);
-      if (!item) return json(res, 404, { error: 'not in the queue' });
+      if (!item) return json(res, 404, { error: 'This album is no longer in the queue.' });
       const needs = body.decision.startsWith('watch') ? 'watch' : body.decision;
-      if (!item.allowed.includes(needs)) return json(res, 400, { error: 'not available for this album' });
+      if (!item.allowed.includes(needs)) return json(res, 400, { error: 'That is no longer available for this album.' });
       const label = `${item.artist} — ${item.title}`;
       const args = ['resolve', String(id), body.decision];
       if (body.release !== undefined) {
@@ -706,7 +706,7 @@ async function handle(req, res) {
         const item = q.items.find((i) => i.id === id);
         return item && item.allowed.includes(body.decision);
       });
-      if (!ids.length) return json(res, 400, { error: 'not available for any of these albums' });
+      if (!ids.length) return json(res, 400, { error: 'That is not available for any of these albums.' });
       await stage(q, ids.map((id) => ({ id, decision: body.decision })));
       audit({ event: 'stage-many', ids, decision: body.decision });
       return json(res, 200, { staged: ids.length });
@@ -716,8 +716,8 @@ async function handle(req, res) {
       const id = Number(body.id);
       const q = await readState('queue.json', { items: [] });
       const item = Number.isInteger(id) && q.items.find((i) => i.id === id);
-      if (!item) return json(res, 404, { error: 'not in the queue' });
-      if (item.queue === 'arriving') return json(res, 400, { error: 'still arriving' });
+      if (!item) return json(res, 404, { error: 'This album is no longer in the queue.' });
+      if (item.queue === 'arriving') return json(res, 400, { error: 'This album is still arriving. Try again later.' });
       const nFlac = item.flac ? item.flac.tracks.length : 0;
       const nMp3 = item.mp3 ? item.mp3.tracks.length : 0;
       const idx = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
@@ -742,7 +742,7 @@ async function handle(req, res) {
       const id = Number(body.id);
       const q = await readState('queue.json', { items: [] });
       const item = Number.isInteger(id) && q.items.find((i) => i.id === id);
-      if (!item || !item.source || item.source.blocked) return json(res, 400, { error: 'no user to block for this album' });
+      if (!item || !item.source || item.source.blocked) return json(res, 400, { error: 'There is no user to block for this album.' });
       audit({ event: 'block-user', id, user: item.source.user });
       const j = startJob('block_user', ['block-user', String(id)], `Block ${item.source.user}`);
       return j ? json(res, 202, { job: j.id }) : busy();
@@ -753,7 +753,7 @@ async function handle(req, res) {
       const q = await readState('queue.json', { items: [] });
       const ids = q.items.filter((i) => i.queue === 'ready' && i.status !== 'no_mp3'
         && i.allowed.includes('keep_flac')).map((i) => i.id);
-      if (!ids.length) return json(res, 400, { error: 'nothing ready' });
+      if (!ids.length) return json(res, 400, { error: 'Nothing is ready to stage.' });
       await stage(q, ids.map((id) => ({ id, decision: 'keep_flac' })));
       audit({ event: 'stage-ready', ids });
       return json(res, 200, { staged: ids.length });
@@ -790,7 +790,7 @@ async function handle(req, res) {
         return { j, go };
       });
       if (r === 'busy') return busy();
-      if (r === 'none') return json(res, 400, { error: 'none of those are staged' });
+      if (r === 'none') return json(res, 400, { error: 'None of those are staged any more.' });
       const { j, go } = r;
       return json(res, 202, { job: j.id, n: go.length });
     }
@@ -801,8 +801,8 @@ async function handle(req, res) {
       if (!Number.isInteger(id) || !DOWNLOAD_ACTIONS.has(body.action)) return json(res, 400, { error: 'bad request' });
       const d = await readState('downloads.json', { items: [] });
       const item = d.items.find((i) => i.id === id);
-      if (!item) return json(res, 404, { error: 'not listed' });
-      if (!item.allowed.includes(body.action)) return json(res, 400, { error: 'not available for this download' });
+      if (!item) return json(res, 404, { error: 'That is no longer listed.' });
+      if (!item.allowed.includes(body.action)) return json(res, 400, { error: 'That is no longer available for this download.' });
       const label = item.artist ? `${item.artist} — ${item.title}` : item.name;
       const args = ['download', String(id), body.action.replace('_', '-')];
       if (body.action === 'release') {
@@ -812,16 +812,16 @@ async function handle(req, res) {
       }
       if (body.action === 'import_anyway') {
         // overriding Lidarr's advice is the danger tier: the password again, sharing the sign-in lockout
-        if (!auth.startAttempt(req.socket.remoteAddress)) return json(res, 429, { error: 'too many attempts, wait 5 minutes' });
+        if (!auth.startAttempt(req.socket.remoteAddress)) return json(res, 429, { error: 'Too many attempts. Wait 5 minutes.' });
         await new Promise((r) => setTimeout(r, 500));
         if (typeof body.password !== 'string' || !auth.verifyPassword(body.password, a)) {
           audit({ event: 'import-anyway-denied', ip: req.socket.remoteAddress });
-          return json(res, 401, { error: 'wrong password' });
+          return json(res, 401, { error: 'Wrong password.' });
         }
         auth.clearFailures(req.socket.remoteAddress);
       }
       audit({ event: 'download', id, action: body.action, release: body.release, label });
-      const kinds = { import: 'Importing', import_anyway: 'Importing anyway', add: 'Adding to Lidarr', release: 'Changing the release of', keep: 'Keeping', keep_find: 'Keeping, and looking for a FLAC of', bin: 'Binning' };
+      const kinds = { import: 'Importing', import_anyway: 'Importing anyway', add: 'Adding to Lidarr', release: 'Changing the release of', keep: 'Keeping', keep_find: 'Keeping, and looking for a FLAC of', bin: 'Putting in the bin' };
       const j = startJob(`download_${body.action}`, args, `${kinds[body.action]}: ${label}`);
       return j ? json(res, 202, { job: j.id }) : busy();
     }
@@ -832,19 +832,19 @@ async function handle(req, res) {
     if (p === '/api/artwork/find') {
       // one album's search, now: the services are asked only if it hasn't been searched, or again is set
       const a = await artFor(artKey(body.id));
-      if (!a) return json(res, 404, { error: 'not listed' });
+      if (!a) return json(res, 404, { error: 'That is no longer listed.' });
       await artwork.findAndKeep({ id: a.key, artist: a.artist, title: a.title, release: a.release, rg: a.rg }, { again: body.again === true });
       return json(res, 200, { ok: true });
     }
     // ids given: those albums, searched again, next in a search already running
     const artIds = (v) => Array.isArray(v) && v.length && v.length <= 1000 && v.every(Number.isInteger);
     if (p === '/api/artwork/find-all' && body.ids !== undefined) {
-      if (!artIds(body.ids)) return json(res, 400, { error: 'ids, please' });
+      if (!artIds(body.ids)) return json(res, 400, { error: 'Something went wrong in Sift. Reload and try again.' });
       const w = await readState('artwork.json', { items: [] });
       const want = new Set(body.ids);
       const list = w.items.filter((i) => want.has(i.id));
-      if (!list.length) return json(res, 404, { error: 'none of those is listed' });
-      if (!artwork.findSome(list)) return json(res, 409, { error: 'the search is stopping; try again in a moment' });
+      if (!list.length) return json(res, 404, { error: 'None of those are listed any more.' });
+      if (!artwork.findSome(list)) return json(res, 409, { error: 'The search is stopping. Try again in a moment.' });
       audit({ event: 'artwork-find-some', albums: list.length });
       return json(res, 202, { ok: true, albums: list.length });
     }
@@ -852,18 +852,18 @@ async function handle(req, res) {
       const w = await readState('artwork.json', { items: [] });
       const f = await artwork.read();
       await artwork.prune(await artKeys(w));
-      if (!w.items.some((i) => !(f.albums[i.id] && f.albums[i.id].found))) return json(res, 400, { error: 'every album has been searched already' });
-      if (!artwork.startFind(w.items)) return json(res, 409, { error: 'a search is already running' });
+      if (!w.items.some((i) => !(f.albums[i.id] && f.albums[i.id].found))) return json(res, 400, { error: 'Every album has been searched already.' });
+      if (!artwork.startFind(w.items)) return json(res, 409, { error: 'A search is already running.' });
       audit({ event: 'artwork-find-all', albums: w.items.length });
       return json(res, 202, { ok: true });
     }
     if (p === '/api/artwork/stop') { artwork.stop(); return json(res, 200, { ok: true }); }
     if (p === '/api/artwork/skip') {
       // one album (id) or several (ids)
-      if (body.ids !== undefined && !artIds(body.ids)) return json(res, 400, { error: 'ids, please' });
+      if (body.ids !== undefined && !artIds(body.ids)) return json(res, 400, { error: 'Something went wrong in Sift. Reload and try again.' });
       const w = await readState('artwork.json', { items: [] });
       const ids = (body.ids || [body.id]).filter((id) => w.items.some((i) => i.id === id));
-      if (!ids.length) return json(res, 404, { error: 'not listed' });
+      if (!ids.length) return json(res, 404, { error: 'That is no longer listed.' });
       for (const id of new Set(ids)) await artwork.setSkipped(id, body.on !== false);
       return json(res, 200, { ok: true });
     }
@@ -871,10 +871,10 @@ async function handle(req, res) {
       // the browser names an album and the index of one of its candidates; the picture is
       // copied into uploads and written by the engine like a dropped one
       const a = await artFor(artKey(body.id));
-      if (!a || !Number.isInteger(body.n)) return json(res, 404, { error: 'not listed' });
+      if (!a || !Number.isInteger(body.n)) return json(res, 404, { error: 'That is no longer listed.' });
       if (job && !job.done) return busy();
       const file = await artwork.stage(a.key, body.n, path.join(STATE, 'uploads'));
-      if (!file) return json(res, 404, { error: 'that picture is gone; search again' });
+      if (!file) return json(res, 404, { error: 'That picture has gone. Search again.' });
       const label = `${a.artist} — ${a.title}`;
       audit({ event: 'art', id: a.id, from: 'online', label });
       const j = startJob('art', ['art', String(a.id), file], `Writing artwork: ${label}`);
@@ -884,7 +884,7 @@ async function handle(req, res) {
     if (p === '/api/artwork/use-suggested') {
       // the suggestion of each album named, those that have one, as one job
       if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > 1000 || !body.ids.every(Number.isInteger)) {
-        return json(res, 400, { error: 'ids, please' });
+        return json(res, 400, { error: 'Something went wrong in Sift. Reload and try again.' });
       }
       if (job && !job.done) return busy();
       const w = await readState('artwork.json', { items: [] });
@@ -896,7 +896,7 @@ async function handle(req, res) {
         const file = await artwork.stage(id, s.pick, path.join(STATE, 'uploads'));
         if (file) args.push(String(id), file);
       }
-      if (!args.length) return json(res, 400, { error: 'none of those has a suggestion' });
+      if (!args.length) return json(res, 400, { error: 'None of those have a suggestion.' });
       audit({ event: 'art-many', albums: args.length / 2 });
       const j = startJob('art-many', ['art-many', ...args], `Writing artwork into ${args.length / 2} album${args.length === 2 ? '' : 's'}`);
       if (!j) { for (let k = 1; k < args.length; k += 2) await fsp.unlink(args[k]).catch(() => {}); return busy(); }
@@ -909,7 +909,7 @@ async function handle(req, res) {
     if (p === '/api/undo') {
       const b = await readState('bin.json', { entries: [] });
       const entry = b.entries.find((e) => e.id === body.entry);
-      if (!entry) return json(res, 404, { error: 'no such bin entry' });
+      if (!entry) return json(res, 404, { error: 'That entry has gone from the bin.' });
       audit({ event: 'undo', entry: entry.id, label: entry.label });
       const j = startJob('undo', ['undo', entry.id], `Undo: ${entry.label}`);
       return j ? json(res, 202, { job: j.id }) : busy();
@@ -925,11 +925,11 @@ async function handle(req, res) {
     if (p === '/api/bin/empty') {
       // the one delete in the app: CSRF plus the password again at press time, which
       // shares the sign-in lockout so a stolen session can't guess the password
-      if (!auth.startAttempt(req.socket.remoteAddress)) return json(res, 429, { error: 'too many attempts, wait 5 minutes' });
+      if (!auth.startAttempt(req.socket.remoteAddress)) return json(res, 429, { error: 'Too many attempts. Wait 5 minutes.' });
       await new Promise((r) => setTimeout(r, 500));
       if (typeof body.password !== 'string' || !auth.verifyPassword(body.password, a)) {
         audit({ event: 'empty-denied', ip: req.socket.remoteAddress });
-        return json(res, 401, { error: 'wrong password' });
+        return json(res, 401, { error: 'Wrong password.' });
       }
       auth.clearFailures(req.socket.remoteAddress);
       // only what the page showed when it asked: anything binned since (a job, the shell,
@@ -943,7 +943,7 @@ async function handle(req, res) {
         return json(res, 409, { error: 'The bin has changed since this page was drawn. Look again, then empty it.' });
       }
       const days = (await readState('settings.json', {})).retention_days;
-      if (body.older && !days) return json(res, 400, { error: 'no retention set' });
+      if (body.older && !days) return json(res, 400, { error: 'Choose how long to keep bin entries first.' });
       audit({ event: 'empty-bin', older: body.older ? days : undefined });
       const j = body.older
         ? startJob('empty-bin', ['empty-bin', String(days)], `Emptying bin entries older than ${days} days`)
@@ -975,7 +975,7 @@ for (const host of HOSTS) {
     handle(req, res).catch((e) => {
       if (e instanceof BadBody) return json(res, 400, { error: e.message });
       console.error('[sift]', e);
-      if (!res.headersSent) json(res, 500, { error: 'server error' });
+      if (!res.headersSent) json(res, 500, { error: 'Something went wrong in Sift. Try again.' });
       else res.end();
     });
   });

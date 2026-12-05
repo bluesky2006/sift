@@ -13,7 +13,7 @@ linked entry whose FLAC has "vanished".
 Per album, in this order: unmonitor in Lidarr-FLAC -> record in ledger -> rsync the album
 folder to /mnt/roon-music/FLAC (checksummed, source removed only after a good copy) ->
 move the MP3 album folder to /mnt/roon-music/MP3-superseded (same drive, instant,
-reversible). MP3 Lidarr is left alone here; unmonitor it once Roon looks right.
+reversible). Lidarr-MP3 is left alone here; unmonitor it once Roon looks right.
 """
 import collections, fcntl, hashlib, json, os, re, sqlite3, subprocess, sys, threading, time, \
     unicodedata, urllib.request
@@ -317,6 +317,13 @@ def fingerprint(path):
             int(secs.group(1)) if secs else 0)
 
 
+UNREADABLE = "Some FLAC files can't be read"
+
+
+def count(n, one, many):
+    return f"{n} {one if n == 1 else many}"
+
+
 def similarity(a, b):
     """Best share of matching fingerprint bits over any alignment that overlaps at least
     half of the shorter track. Packed into big ints so each alignment is one xor and a
@@ -464,12 +471,12 @@ def build_plan(one_album=()):
             files = folder_audio(rec["mp3_dirs"])
             if files:
                 matches = [{"id": rec.get("mp3_id"), "files": files}]
-                e["notes"].append("MP3 found from Sift's records; the MP3 Lidarr has lost track of its files")
+                e["notes"].append("MP3 found from Sift's records; Lidarr-MP3 has lost track of its files")
 
         fd = [duration(p) for p in flac_files]
         e["flac_seconds"] = round(sum(d for d in fd if d), 1)
         if None in fd:
-            e["notes"].append("unreadable FLAC file(s)")
+            e["notes"].append(UNREADABLE)
 
         if matches:
             m = matches[0]
@@ -484,39 +491,39 @@ def build_plan(one_album=()):
             md = [duration(p) for p in mp3_files]
             e["mp3_seconds"] = round(sum(d for d in md if d), 1)
             if len(matches) > 1:
-                e["notes"].append(f"{len(matches)} MP3 albums match")
+                e["notes"].append(f"{len(matches)} MP3 albums match this one")
 
         # classify - first failing rule wins
         if len(dirs) > 1:
-            e["status"] = "manual"; e["notes"].append("FLAC files span several folders")
+            e["status"] = "manual"; e["notes"].append("The FLAC files are in several folders")
         elif foreign_audio(flac_files, a["id"], flac_owner) and a["id"] not in one_album:
-            e["status"] = "manual"; e["notes"].append("FLAC folder holds another album's audio")
+            e["status"] = "manual"; e["notes"].append("The FLAC folder holds another album's audio")
         elif now - max(os.path.getmtime(p) for p in flac_files) < FRESH_HOURS * 3600:
-            e["status"] = "wait"; e["notes"].append("imported in the last few hours")
+            e["status"] = "wait"; e["notes"].append("Imported in the last few hours")
         elif os.path.exists(e["dest"]):
-            e["status"] = "collision"; e["notes"].append("album folder already in FLAC library")
-        elif "unreadable FLAC file(s)" in e["notes"]:
+            e["status"] = "collision"; e["notes"].append("The album folder is already in the FLAC library")
+        elif UNREADABLE in e["notes"]:
             e["status"] = "manual"
         elif not matches and mp3_folder_named(a["artist"], a["title"]):
             e["status"] = "manual"
-            e["notes"].append("An MP3 folder with this name exists, but the MP3 Lidarr doesn't link it to this album")
+            e["notes"].append("An MP3 folder with this name exists, but Lidarr-MP3 doesn't link it to this album")
         elif not matches:
             e["status"] = "no_mp3"
         elif len(matches) > 1:
             e["status"] = "manual"
         elif e["flac_tracks"] < e["mp3_tracks"]:
-            e["status"] = "keep_mp3"; e["notes"].append("FLAC has fewer tracks")
+            e["status"] = "keep_mp3"; e["notes"].append("The FLAC has fewer tracks")
         elif len(e["mp3_dirs"]) > 1 or foreign_audio(mp3_files, e["mp3_id"], mp3_owner):
-            e["status"] = "keep_mp3"; e["notes"].append("MP3 folder holds another album's audio")
+            e["status"] = "keep_mp3"; e["notes"].append("The MP3 folder holds another album's audio")
         else:
             slack = max(DUR_MIN_SLACK, e["mp3_seconds"] * DUR_TOLERANCE)
             short = e["mp3_seconds"] - e["flac_seconds"]
             if short > slack:
                 e["status"] = "keep_mp3"
-                e["notes"].append(f"FLAC {short/60:.1f} min shorter than MP3")
+                e["notes"].append(f"The FLAC is {short/60:.1f} min shorter than the MP3")
             elif e["flac_tracks"] == e["mp3_tracks"] and -short > slack:
                 e["status"] = "keep_mp3"
-                e["notes"].append(f"same track count but FLAC {-short/60:.1f} min longer")
+                e["notes"].append(f"Same number of tracks, but the FLAC is {-short/60:.1f} min longer")
             else:
                 e["status"] = "retire"
 
@@ -528,14 +535,14 @@ def build_plan(one_album=()):
             e["damaged_files"] = [os.path.basename(p) for p in broken]
             if e["status"] in ("retire", "no_mp3", "keep_mp3"):
                 e["status"] = "damaged"
-            e["notes"].append(f"{len(broken)} FLAC file(s) fail flac -t")
+            e["notes"].append(count(len(broken), "FLAC file is damaged", "FLAC files are damaged"))
         if matches and mp3_files and flac_files:
             e["track_checks"] = match_tracks(mp3_files, flac_files)
         if e["status"] == "retire":
             odd = [t for t in e["track_checks"] if not t["same"]]
             if odd:
                 e["status"] = "unconfirmed"
-                e["notes"].append(f"{len(odd)} MP3 track(s) not fingerprint-matched: "
+                e["notes"].append(count(len(odd), "MP3 track doesn't", "MP3 tracks don't") + " match by fingerprint: "
                                   + ", ".join(t["mp3"] for t in odd[:3]))
         plan.append(e)
     return plan
