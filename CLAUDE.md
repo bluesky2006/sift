@@ -1,10 +1,10 @@
 # Sift
 
 Review queue for Soularr's FLACs on roon, at http://100.70.110.7:8305. Read `README.md`
-first. `~/notes/sift-buttons.md` explains every button and page. The audits are
-`~/notes/sift-audit-3.md` and `sift-audit-4.md` (both closed): read them before changing
+first. The button guide (`sift-buttons.md`) and audits 3 and 4 (both closed) were deleted from
+`~/notes` on 19 Oct and are in its git history only: read the audits there before changing
 how files move, how Undo works or how the browser caches. The early plans were retired on
-22 Sep and are in `~/notes`' git history only.
+22 Sep. New notes go in `~/notes/Personal/`.
 
 - The browser sends ids, decision names and integer indexes only. Paths come from
   `queue.json`/`bin.json` on the server, and keys starting with `_` never leave it.

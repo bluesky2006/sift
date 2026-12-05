@@ -1,7 +1,7 @@
 # Sift
 
-A review queue for Soularr's FLACs, at **http://100.70.110.7:8305**. The design is in
-`~/notes/sift-review-plan.md`.
+A review queue for Soularr's FLACs, at **http://100.70.110.7:8305**. The design was in
+`~/notes/sift-review-plan.md`, retired on 22 Sep 2026 (in `~/notes`' git history only).
 
 Every FLAC album in Lidarr-FLAC's library (`/mnt/roon-data/music-flac`) is checked against
 the MP3 you already have and sorted into a queue:
