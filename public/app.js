@@ -1290,6 +1290,12 @@ async function renderAlbum(id, keepMode = false) {
       const side = btn.dataset.side, idx = Number(btn.dataset.idx);
       if (side === 'mp3' && picked === idx) c.classList.add('picked');
       c.classList.add('pickable');
+      // the title is the keyboard's way to pick: the cell can't be a button, it holds the play button
+      const title = c.querySelector('.ttitle');
+      title.tabIndex = 0;
+      title.setAttribute('role', 'button');
+      title.setAttribute('aria-label', `Pick the ${side === 'flac' ? 'FLAC' : 'MP3'} track ${title.textContent}`);
+      title.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); c.onclick(); } };
       c.onclick = () => {
         if (side === 'mp3') { picked = idx; renderAlbum(a.id, true); return; }
         if (picked == null) { toast('Tap the MP3 track first.'); return; }
@@ -1741,7 +1747,8 @@ document.addEventListener('keydown', (ev) => {
     // before its length is known, skip ahead anyway rather than back to the start
     active.currentTime = Number.isFinite(active.duration) ? Math.min(active.duration, active.currentTime + 10) : active.currentTime + 10;
   }
-  else if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && onAlbum && mode !== 'order') {
+  // with nothing playing, the arrows scroll the page as they would anywhere else
+  else if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && onAlbum && mode !== 'order' && playing) {
     ev.preventDefault();
     keyRows(ev.key === 'ArrowDown' ? 1 : -1);
   } else if (ev.key === 'Escape' && !$('menupop').hidden) { menu(false); $('more').focus();

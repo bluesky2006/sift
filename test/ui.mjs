@@ -242,8 +242,14 @@ try {
   check(await page.locator('#tone').isVisible(), '"folder is all one album" offered');
 
   console.log('pairing');
+  await page.keyboard.press('ArrowDown');
+  check(await page.evaluate(() => playing) === null, 'with nothing playing, the down arrow leaves the player alone');
   await page.click('#tpair');
   await page.waitForSelector('.pairing');
+  await page.locator('.trow').nth(2).locator('.cell').first().locator('.ttitle').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.cell.picked', { timeout: 5000 }).catch(() => {});
+  check(await page.locator('.cell.picked').count() === 1, 'a track can be picked from the keyboard too');
   await page.locator('.trow').nth(2).locator('.cell').first().click();
   await page.waitForSelector('.cell.picked', { timeout: 5000 }).catch(() => {});
   check(await page.locator('.cell.picked').count() === 1, 'tapping an MP3 track selects it');
