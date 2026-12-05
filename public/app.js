@@ -32,6 +32,8 @@ const QUEUES = [
   ['downloads', 'Downloads', "Folders downloaded by hand in slskd. Soularr only imports what it fetched itself, so these wait here until you import them. "
     + 'Import asks Lidarr to move and rename the whole folder into the library in one go; the album then arrives in the queue like any other.'],
 ];
+// queues whose albums need a careful look: their pass's verdict is tinted with the alert colour
+const ATTENTION = new Set(['suspect', 'different', 'lineup', 'damaged', 'look', 'health']);
 const SHORT = { staged: 'Staged', different: 'Different or unconfirmed', dupes: 'Duplicates', health: 'Health', artwork: 'Artwork' };
 // a hand-made download, shown in the list beside the albums: what its row says
 const downloadItem = (d) => ({ ...d, queue: 'downloads', download: true, artist: d.artist || d.name,
@@ -427,7 +429,7 @@ function row(i) {
     return `<label class="row picking"><input type="checkbox" class="pick" data-pick="${i.id}" ${selected.has(i.id) ? 'checked' : ''}
       aria-label="Select ${esc(i.artist)} — ${esc(i.title)}">${inner}</label>`;
   }
-  return `<a class="row" href="#/album/${i.id}">${inner}</a>`;
+  return `<a class="row${isNew(i) ? ' lit' : ''}" href="#/album/${i.id}">${inner}</a>`;
 }
 
 function renderList() {
@@ -472,7 +474,8 @@ function renderList() {
       + '</div>';
     $('queues').innerHTML = `<section class="queue" id="q-${key}" role="tabpanel">${head}<p class="blurb">${blurb}</p>`
       + (key === 'artwork' ? artworkTools(items) : '')
-      + (items.length ? items.map(row).join('') : '<p class="empty">Nothing waiting.</p>') + '</section>';
+      + (items.length ? `<div class="board"><div class="bandhead"><span>Album</span><span>${items.length} ${items.length === 1 ? 'album' : 'albums'}</span></div>${items.map(row).join('')}</div>`
+        : '<p class="empty">Nothing waiting.</p>') + '</section>';
   }
   const tabs = [...view.querySelectorAll('[data-tab]')];
   tabs.forEach((b, n) => {
@@ -620,12 +623,9 @@ async function renderArtwork(id, search = false) {
     : `<button class="ghost small" id="${sid}" disabled>${label}</button>`);
   const pager = near.at >= 0 && near.of > 1 ? `<span class="pager">${step(near.prev, 'earlier', `${ic('previous')}Previous`)}
     <span class="muted">${near.at + 1} of ${near.of}</span>${step(near.next, 'later', `Next album${ic('next')}`)}</span>` : '';
-  view.innerHTML = `<div class="albumnav"><a href="${back}" class="back">${missing ? '← All albums' : '← Back to the album'}</a>${pager}</div>
-    <div class="ahead">
-      ${cover}
-      <div><p class="qname">${missing ? 'Missing artwork' : 'Artwork online'}</p><h2>${esc(a.title)}</h2><p class="artist">${esc(a.artist)}</p>
-      <p class="totals">${a.n} file${a.n === 1 ? '' : 's'}${a.year ? ` · ${esc(a.year)}` : ''} · ${missing ? 'Roon FLAC library' : a.kind === 'album' ? 'review queue' : 'download'}</p></div>
-    </div>
+  view.innerHTML = `<div class="albumnav">${missing ? '<span></span>' : `<a href="${back}" class="back">${ic('previous')}Back to the album</a>`}${pager}</div>
+    ${passHead({ cover, title: a.title, artist: a.artist, gate: missing ? 'Missing artwork' : 'Artwork online',
+      segs: `<div class="seg totals"><span class="lbl">Files</span><span class="fig">${a.n} file${a.n === 1 ? '' : 's'}${a.year ? ` · ${esc(a.year)}` : ''} · ${missing ? 'Roon FLAC library' : a.kind === 'album' ? 'review queue' : 'download'}</span></div>` })}
     <p class="diag">${missing ? 'No picture beside the files or in them.' : a.cover ? 'Whatever picture is there now goes in the bin when one is written.' : 'No picture yet.'} Choose one found online, or drop a JPEG or PNG on this page.
       Only pictures at least 1000 px are offered; ${a.small ? `${a.small} smaller one${a.small === 1 ? ' was' : 's were'} left out` : 'the picture is written at 1500 px at most'}.</p>
     <div class="tools">
@@ -905,7 +905,7 @@ function cell(a, side, idx, rowIdx) {
     <span class="tmeta">${clock(t.secs)} · ${esc(t.fmt)}${t.cutoff
       ? ` · <span class="${side === 'flac' && t.short ? 'low' : ''}" title="Highest frequency with sound">${side === 'flac' ? cutWords(t) : `to ${khz(t.cutoff)}`}</span>` : ''}${t.lufs != null
       ? ` · <span title="Integrated loudness">${t.lufs.toFixed(1)} LUFS</span>` : ''}</span>${damaged}${(a.dupe || showPaths) && a.paths && a.paths[side][idx]
-      ? `<span class="tpath">${esc(a.paths[side][idx])}</span>` : ''}</span></div>`;
+      ? `<span class="tpath">${esc(a.paths[side][idx])}</span>` : ''}${t.cutoff ? cutBar(t, side) : ''}</span></div>`;
 }
 
 let mode = 'view';            // view | pair | order | spectra
@@ -920,9 +920,6 @@ function matchCell(r, k) {
   return `<div class="match ${r.same ? 'same' : 'diff'}" title="similarity ${r.sim}">${r.same ? '✓' : '≠'}</div>`;
 }
 
-// a suspect FLAC is judged by its spectrum, so its page opens on the spectrograms
-const evidenceFirst = (a) => !!(a.flac && a.flac.tracks.length && (a.suspect || (a.health && a.flac.tracks.some((t) => t.short))));
-
 function toolbar(a, watch = '') {
   const hasBoth = a.mp3 && a.flac && a.flac.tracks.length;
   if (mode === 'pair') {
@@ -931,7 +928,7 @@ function toolbar(a, watch = '') {
   }
   if (mode === 'spectra') {
     return `<div class="tools"><span class="hint">Where each track's sound stops. Red is a sharp cut below Sift's line${a.mp3 ? ', level with the MP3' : ''}, as an MP3 makes; a gentle fade is usually the recording. Tap a picture to enlarge it.</span>
-      <button id="tcancel" class="ghost">${ic('x')}Hide spectrograms</button></div>`;
+      <button id="tcancel">${ic('x')}Hide spectrograms</button></div>`;
   }
   if (mode === 'order') {
     const dirty = pending.some((v, k) => v !== k);
@@ -940,7 +937,6 @@ function toolbar(a, watch = '') {
       <button id="tsave" class="primary" ${dirty ? '' : 'disabled'}>${ic('save')}Save order</button><button id="tcancel" class="ghost">${ic('check')}Done</button></div>`;
   }
   const b = [];
-  if (a.flac && a.flac.tracks.length) b.push(`<button id="tspectra">${ic('wave')}Spectrograms</button>`);
   if (hasBoth) b.push(`<button id="tpair" class="${a.diagnosis && a.diagnosis.suggest === 'pair' ? 'primary' : ''}">${ic('link')}Pair tracks by hand</button>`);
   if (a.flac && a.flac.tracks.length && a.reorder) b.push(`<button id="torder">${ic('list')}Edit FLAC tracks</button>`);
   if (a.flac && a.flac.tracks.length && !a.flac.tracks.some((t) => t.damaged)) b.push(`<a class="button" id="tartweb" href="#/art/q${a.id}">${ic('image')}Edit artwork</a>`);
@@ -951,13 +947,27 @@ function toolbar(a, watch = '') {
   return b.length ? `<div class="tools albumtools">${b.join('')}</div>` : '';
 }
 
+// One FLAC track as a board row: play, number, title and length, where the sound ends (in
+// words, figures and a bar against Sift's line), loudness
+function boardRow(a, idx, k) {
+  if (idx == null) return '<div class="cell empty">—</div>';
+  const t = a.flac.tracks[idx];
+  const kind = t.short ? 'sharp' : state.suspect_hz && t.cutoff && t.cutoff < state.suspect_hz ? 'fade' : '';
+  return `<button class="play" data-side="flac" data-idx="${idx}" data-row="${k}" aria-label="Play ${esc(t.title || t.name)}">${ic('play')}</button>
+    <span class="bno">${t.track == null ? '' : trackNo(a.flac.tracks, t)}</span>
+    <span class="ttext"><span class="ttitle">${esc(t.title || t.name)}</span><span class="tmeta">${clock(t.secs)}</span>${t.damaged
+      ? `<span class="badge bad">damaged${damageWhere(t)}</span>` : ''}${showPaths && a.paths && a.paths.flac[idx] ? `<span class="tpath">${esc(a.paths.flac[idx])}</span>` : ''}</span>
+    <span class="ends ${kind}" title="${t.cutoff ? esc(cutWords(t, true)) : 'Not measured'}">${t.cutoff
+      ? `<span class="ekind${t.short ? ' low' : ''}">${kind}</span><span class="efig">${(t.cutoff / 1000).toFixed(1)}</span>${cutBar(t, 'flac')}` : '–'}</span>
+    <span class="lufs">${t.lufs != null ? t.lufs.toFixed(1) : '–'}</span>`;
+}
+
 function alignedTable(a) {
-  // no MP3: the FLAC has the whole width rather than half beside a column of dashes
+  // no MP3: the FLAC tracks are a board across the whole width, rather than half beside dashes
   return `<div class="tracks ${mode === 'pair' ? 'pairing' : ''}${a.mp3 ? '' : ' solo'}">
-    <div class="thead">${a.mp3 ? '<div>MP3</div><div></div>' : ''}<div>FLAC</div></div>
+    <div class="thead">${a.mp3 ? '<div>MP3</div><div></div><div>FLAC</div>' : '<div></div><div>No.</div><div>Track</div><div>Ends at</div><div>LUFS</div>'}</div>
     ${album.rows.map((r, k) => `<div class="trow">
-      ${a.mp3 ? `${cell(a, 'mp3', r.m, k)}${matchCell(r, k)}` : ''}
-      ${cell(a, 'flac', r.f, k)}</div>${mode === 'spectra' ? (a.mp3 ? `<div class="spec">
+      ${a.mp3 ? `${cell(a, 'mp3', r.m, k)}${matchCell(r, k)}${cell(a, 'flac', r.f, k)}` : boardRow(a, r.f, k)}</div>${mode === 'spectra' ? (a.mp3 ? `<div class="spec">
       ${spectrumPic(a, 'mp3', r.m)}<div class="gap"></div>${spectrumPic(a, 'flac', r.f)}</div>`
       : `<div class="spec one">${spectrumPic(a, 'flac', r.f)}</div>`) : ''}`).join('')}
   </div>`;
@@ -990,7 +1000,31 @@ function spectrumPic(a, side, idx) {
     + `<span class="side ${side}">${SIDE}</span>${ticks}${cut}</a>`;
 }
 // the CSP refuses style attributes in markup, so the marks are placed from here
-const placeMarks = () => view.querySelectorAll('.smark[data-at]').forEach((m) => { m.style.bottom = m.dataset.at; });
+const placeMarks = () => {
+  view.querySelectorAll('[data-at]').forEach((m) => { m.style.bottom = m.dataset.at; });
+  view.querySelectorAll('[data-w]').forEach((m) => { m.style.width = m.dataset.w; });
+  view.querySelectorAll('[data-left]').forEach((m) => { m.style.left = m.dataset.left; });
+};
+
+// A track's cut-off as a short bar on a 16 to 22 kHz scale, crossed by Sift's line: a sharp
+// cut ends square in the alert colour, a fade tapers off, so the album's shape reads at a glance
+function cutBar(t, side) {
+  const lo = 16000, at = (hz) => `${Math.max(2, Math.min(100, (hz - lo) / (SPECTRUM_TOP - lo) * 100)).toFixed(1)}%`;
+  const kind = side === 'flac' && t.short ? 'sharp' : side === 'flac' && state.suspect_hz && t.cutoff < state.suspect_hz ? 'fade' : side;
+  return `<span class="cutbar ${kind}" aria-hidden="true"><i class="fill" data-w="${at(t.cutoff)}"></i>`
+    + `${state.suspect_hz ? `<i class="rule" data-left="${at(state.suspect_hz)}"></i>` : ''}</span>`;
+}
+
+// The page header as a pass: the album, then labelled segments (where it comes from and goes
+// to, which queue it waits at), then the verdict, tinted when the album needs a careful look
+function passHead({ cover, title, artist, segs, gate, verdict = '', alert = false, advice = '' }) {
+  return `<section class="pass" aria-label="${esc(title)}">
+    <div class="pass-head">${cover}<div class="pass-name"><h2>${esc(title)}</h2><p class="artist">${esc(artist)}</p></div></div>
+    <div class="pass-segs">${segs.replace('</div><div class="seg arrived">', `</div><div class="seg gate"><span class="lbl">Gate</span><b class="qname">${esc(gate)}</b></div><div class="seg arrived">`)}${segs.includes('seg arrived') ? '' : `<div class="seg gate"><span class="lbl">Gate</span><b class="qname">${esc(gate)}</b></div>`}</div>
+    ${verdict ? `<div class="pass-verdict${alert ? ' alert' : ''}"><p class="vhead"><span class="lbl">Verdict</span>${advice ? `<span class="advice">${esc(advice)}</span>` : ''}</p>${verdict}</div>` : ''}
+  </section>`;
+}
+const shortFmt = (f) => { const m = /(\d+)-bit \/ ([\d.]+) kHz/.exec(f || ''); return m ? `${m[1]}/${m[2]}` : (f || ''); };
 
 // ---- release details, side by side
 
@@ -1082,7 +1116,7 @@ async function renderAlbum(id, keepMode = false) {
     return;
   }
   if (location.hash !== `#/album/${id}`) return;       // left while it loaded: don't draw over where we are
-  if (!keepMode || !album || album.id !== a.id) { mode = evidenceFirst(a) ? 'spectra' : 'view'; picked = null; }
+  if (!keepMode || !album || album.id !== a.id) { mode = 'view'; picked = null; }
   album = { ...a, rows: buildRows(a) };
   if (mode === 'order' && (!pending || pending.length !== a.flac.tracks.length)) pending = a.flac.tracks.map((_, k) => k);
   document.title = `${a.artist} — ${a.title} · Sift`;
@@ -1116,23 +1150,30 @@ async function renderAlbum(id, keepMode = false) {
   const watch = a.allowed.includes('watch')
     ? `<label class="switch"><input type="checkbox" role="switch" id="watch" ${a.watch ? 'checked' : ''}><span>Watch for a better copy</span></label>` : '';
   const got = (side) => { const d = day(((a[side] || {}).details || {}).imported); return d ? ` · got ${d}` : ''; };
-  const totals = [a.mp3 ? `MP3 ${clock(a.mp3.seconds)} · ${a.mp3.tracks.length} tracks${got('mp3')}` : (a.health ? 'In the FLAC library' : a.refetched ? 'Refetched' : 'No MP3'),
-    `FLAC ${clock(a.flac.seconds)} · ${a.flac.tracks.length} tracks${got('flac')}`].join('  vs  ');
+  const trk = (side) => `${shortFmt((a[side].tracks[0] || {}).fmt)} · ${a[side].tracks.length} trk · ${clock(a[side].seconds)}`;
+  const from = `<div class="end"><span class="lbl">From</span><b class="code ${a.mp3 ? 'mp3' : 'none'}">${a.mp3 ? 'MP3' : a.health ? 'In the library' : a.refetched ? 'Refetched' : 'No MP3'}</b></div>`;
+  const arrived = day(((a.flac || {}).details || {}).imported);
+  const route = `<div class="seg route totals"><div class="codes">${from}${ic('next')}<div class="end"><span class="lbl">To</span><b class="code flac">FLAC</b></div></div>`
+    + `${a.mp3 ? `<span class="fig">MP3 ${esc(trk('mp3'))}${esc(got('mp3'))}</span><span class="fig">FLAC ${esc(trk('flac'))}</span>` : `<span class="fig">${esc(trk('flac'))}</span>`}</div>`
+    + (arrived ? `<div class="seg arrived"><span class="lbl">Arrived</span><b class="adate">${esc(arrived.replace(/ \d{4}$/, ''))}</b><span class="fig">${esc((/\d{4}$/.exec(arrived) || [''])[0])}</span></div>` : '');
+  // the tools sit above the tracks while a mode is open, or when pairing by hand is the advice
+  const toolsAbove = mode !== 'view' || !!(diag && diag.suggest === 'pair');
+  const advice = diag && a.allowed.includes(diag.suggest) ? `Suggested: ${texts[diag.suggest][0]}` : a.suspect || a.no_mp3 ? 'Listen first, then decide' : '';
+  const headline = a.suspect && a.suspect.low ? `<p class="headline"><span class="num">${a.suspect.low}</span> of <span class="num">${a.suspect.of}</span> cut sharp below ${state.suspect_hz
+    ? `<span class="num">${(state.suspect_hz / 1000).toFixed(1)}</span> kHz` : "Sift's line"}</p>` : '';
 
-  view.innerHTML = `<div class="albumnav"><a href="#/" class="back">← All albums</a>${pager}</div>
-    <div class="ahead">
-      ${a.cover ? `<img class="cover" src="/api/cover/${a.id}${artStamp}" alt="">` : '<span class="cover none"></span>'}
-      <div><p class="qname">${esc(qname)}</p><h2>${esc(a.title)}</h2><p class="artist">${esc(a.artist)}</p>
-      <p class="totals">${esc(totals)}</p></div>
-    </div>
+  view.innerHTML = `<div class="albumnav">${pager}</div>
+    ${passHead({ cover: a.cover ? `<img class="cover" src="/api/cover/${a.id}${artStamp}" alt="">` : '<span class="cover none"></span>',
+      title: a.title, artist: a.artist, segs: route, gate: qname, alert: ATTENTION.has(a.queue),
+      advice, verdict: `${headline}${diag ? `<p class="diag">${esc(diag.text)}</p>` : ''}<ul class="reasons">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` })}
     ${stagedOf(a.id) ? `<p class="stagednote">Staged: <b>${esc(stagedText(stagedOf(a.id)))}</b>. Nothing has moved yet. <button class="ghost small" id="unstage">${ic('x')}Remove</button></p>` : ''}
-    <section class="verdict" aria-label="Why it is here">
-      ${diag ? `<p class="diag">${esc(diag.text)}</p>` : ''}
-      <ul class="reasons">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
-    </section>
-    ${toolbar(a, mode === 'view' ? watch : '')}
+    ${mode === 'view' || mode === 'spectra' ? `<div class="boardhead"><h3>Where the sound stops</h3>${mode === 'view' && a.flac && a.flac.tracks.length
+      ? `<button id="tspectra">${ic('wave')}Spectrograms</button>` : ''}${state.suspect_hz ? `<p class="legend"><span class="key sharp"></span>Sharp cut
+      <span class="key fade"></span>Gentle fade <span class="key line"></span>Sift's line, ${khz(state.suspect_hz)}</p>` : ''}</div>` : ''}
+    ${toolsAbove ? toolbar(a, mode === 'view' ? watch : '') : ''}
     ${mode === 'order' ? orderTable(a) : alignedTable(a)}
     <div class="after">
+    ${toolsAbove ? '' : toolbar(a, watch)}
     ${a.source ? `<p class="source">From Soulseek user <b>${esc(a.source.user)}</b>${a.source.albums > 1 ? ` · ${a.source.albums} albums from them waiting here` : ''}${a.source.bad
       ? ` · <span class="bad">${a.source.bad} suspect or damaged</span>` : ''}${a.source.blocked ? ' · blocked'
       : ` <button id="block" class="ghost small">${ic('ban')}Block this user</button>`}</p>` : ''}
@@ -1365,12 +1406,9 @@ async function renderDownload(id) {
     ${a.tracks.map((t, k) => `<div class="trow">${cell(album, 'flac', k, k)}
       <div class="match ${v && v.files[k] ? (v.files[k].mapped ? 'same' : 'diff') : ''}">${v && v.files[k] ? (v.files[k].mapped ? '✓' : '≠') : ''}</div>${filecell(k)}</div>${mode === 'spectra'
       ? `<div class="spec">${spectrumPic(album, 'flac', k)}<div></div><div class="specpic none"></div></div>` : ''}`).join('')}</div>` : '';
-  view.innerHTML = `<div class="albumnav"><a href="#/" class="back">← All albums</a></div>
-    <div class="ahead">
-      ${a.cover ? `<img class="cover" src="/api/cover/${a.id}${artStamp}" alt="">` : '<span class="cover none"></span>'}
-      <div><p class="qname">Download</p><h2>${esc(a.title)}</h2><p class="artist">${esc(a.artist || a.name)}</p>
-      <p class="totals">${esc(totals)}</p></div>
-    </div>
+  view.innerHTML = `    ${passHead({ cover: a.cover ? `<img class="cover" src="/api/cover/${a.id}${artStamp}" alt="">` : '<span class="cover none"></span>',
+      title: a.title, artist: a.artist || a.name, gate: 'Download',
+      segs: `<div class="seg totals"><span class="lbl">Files</span><span class="fig">${esc(totals)}</span></div>` })}
     <p class="diag">${esc(note)}</p>
     <ul class="reasons"><li>Folder: ${esc(a.name)}</li>
       ${filed ? `<li>${esc(who)} files it as ${esc(v.artist)} — ${esc(v.title)}${v.release ? `, release ${esc(relText({ ...v.release, country: '', label: '' }))}` : ''}</li>` : ''}
@@ -1631,18 +1669,17 @@ function renderBin() {
   const days = (state.settings || {}).retention_days || 0;
   const old = days ? state.bin.filter((e) => Date.now() - new Date(e.at).getTime() > days * 86400000) : [];
   const oldBytes = old.reduce((n, e) => n + e.bytes, 0);
-  view.innerHTML = `<a href="#/" class="back">← All albums</a>
-    <div class="qhead"><h2>Bin <span class="count">${gb(total)}</span></h2>
+  view.innerHTML = `<div class="qhead"><h2>Bin <span class="count">${gb(total)}</span></h2>
     ${state.bin.length ? `<button class="danger" id="empty">${ic('trash')}Empty bin</button>` : ''}</div>
     <p class="blurb">Nothing here is deleted until you empty the bin. Until then every decision can be undone.</p>
     <div class="retain"><label>Keep entries for <select id="retention">${[0, 7, 14, 30, 60, 90].map((d) =>
       `<option value="${d}" ${d === days ? 'selected' : ''}>${d ? `${d} days` : 'as long as I like'}</option>`).join('')}</select></label>
       ${old.length ? `<button class="danger small" id="emptyold">${ic('trash')}Empty ${old.length} older than ${days} days (${gb(oldBytes)})</button>`
     : days ? `<span class="muted">Nothing older than ${days} days.</span>` : ''}</div>
-    ${state.bin.length ? state.bin.map((e) => `<div class="row binrow">
+    ${state.bin.length ? `<div class="board">${state.bin.map((e) => `<div class="row binrow">
       <span class="rtext"><span class="rtitle">${esc(e.label)}</span>
       <span class="rreason">${esc(DECIDED[e.decision] || e.decision)} · ${ago(e.at)} · ${gb(e.bytes)}</span></span>
-      <button data-undo="${esc(e.id)}">${ic('undo')}Undo</button></div>`).join('') : '<p class="empty">The bin is empty.</p>'}`;
+      <button data-undo="${esc(e.id)}">${ic('undo')}Undo</button></div>`).join('')}</div>` : '<p class="empty">The bin is empty.</p>'}`;
   view.querySelectorAll('[data-undo]').forEach((b) => {
     b.onclick = async () => {
       const e = state.bin.find((x) => x.id === b.dataset.undo);
@@ -1693,17 +1730,16 @@ async function renderHistory() {
   if (location.hash !== '#/history') return;
   const t = h.totals;
   const tile = (n, label) => `<div class="tile"><span class="big">${n}</span><span>${label}</span></div>`;
-  view.innerHTML = `<a href="#/" class="back">← All albums</a>
-    <div class="qhead"><h2>History</h2></div>
+  view.innerHTML = `<div class="qhead"><h2>History</h2></div>
     <div class="tiles">${tile(t.flac, 'upgraded to FLAC')}${tile(t.mp3, 'kept as MP3')}${tile(t.refetch, 're-fetched')}${tile(gb(t.freed), `freed by emptying the bin${t.emptied ? ` (${t.emptied}×)` : ''}`)}</div>
     <p class="blurb">Decisions still in the bin count, and so do those deleted for good. Undone ones don't.</p>
-    ${h.events.length ? h.events.map((e) => {
+    ${h.events.length ? `<div class="board">${h.events.map((e) => {
     const [word, cls] = OUTCOME[e.outcome];
     return `<div class="row histrow"><span class="rtext"><span class="rtitle">${esc(e.label || '')}</span>
-      <span class="rreason">${esc((e.outcome === 'failed' && (DECISION_TEXT[e.decision] || [])[0]) || DECIDED[e.decision] || DECIDED_MANY[e.decision] || e.decision)} · ${new Date(e.at).toLocaleString()}${e.bytes ? ` · ${gb(e.bytes)}` : ''}</span>
+      <span class="rreason">${esc((e.outcome === 'failed' && (DECISION_TEXT[e.decision] || [])[0]) || DECIDED[e.decision] || DECIDED_MANY[e.decision] || e.decision)} · ${day(e.at, true)}${e.bytes ? ` · ${gb(e.bytes)}` : ''}</span>
       ${e.error ? `<span class="rreason bad">${esc(e.error)}</span>` : ''}</span>
       <span class="badge ${cls}">${word}</span></div>`;
-  }).join('') : '<p class="empty">Nothing decided yet.</p>'}`;
+  }).join('')}</div>` : '<p class="empty">Nothing decided yet.</p>'}`;
 }
 
 // ---- keyboard (desktop) ----------------------------------------------------------
@@ -1772,6 +1808,7 @@ function route() {
   let m;
   $('decidebar').hidden = true;        // renderAlbum shows it again on an album
   $('status').hidden = h !== '#/';      // the counts belong to the list; elsewhere they only push the page down
+  $('topback').hidden = h === '#/';     // the way back lives in the top bar, on every page but the list
   renderSelection();
   if ((m = /^#\/album\/(\d+)$/.exec(h))) return renderAlbum(Number(m[1]), true);
   if ((m = /^#\/download\/(\d+)$/.exec(h))) return renderDownload(Number(m[1]));
@@ -1800,7 +1837,8 @@ const menu = (open) => {
 $('more').onclick = (ev) => { ev.stopPropagation(); menu($('menupop').hidden); };
 $('menupop').onclick = () => menu(false);
 document.addEventListener('click', () => menu(false));
-const pathsLabel = () => { $('paths').textContent = showPaths ? 'Hide file paths' : 'Show file paths'; };
+// innerHTML, not textContent, so the menu item keeps its icon like the others
+const pathsLabel = () => { $('paths').innerHTML = `${ic('folder')}${showPaths ? 'Hide file paths' : 'Show file paths'}`; };
 pathsLabel();
 $('paths').onclick = () => {
   showPaths = !showPaths;

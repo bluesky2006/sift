@@ -1,315 +1,253 @@
 ---
 name: Sift
-description: Review queue for Soularr's FLACs; evidence first, then the decision.
+description: Review queue for Soularr's FLACs; each album is a pass, each queue a board.
 colors:
-  signal-violet: "#5b4ce6"
-  signal-azure: "#2b6cd4"
-  signal-violet-dark: "#8b7cff"
-  signal-azure-dark: "#4f9bff"
-  master-violet: "#7050e2"
-  tape-amber: "#985a08"
-  master-violet-dark: "#a58bff"
-  tape-amber-dark: "#f0b252"
-  good: "#1f9d63"
-  warn: "#736a00"
-  bad: "#c4303f"
-  good-dark: "#45d08e"
-  warn-dark: "#e8d84a"
-  bad-dark: "#ff6b7a"
-  lavender-paper: "#f4f3f8"
+  ground: "#eef0f3"
   panel: "#ffffff"
-  panel-2: "#f8f7fc"
-  ink: "#1a1830"
-  muted: "#6c6981"
-  line: "#e3e1ec"
-  night-paper: "#0e0d16"
-  night-panel: "#181725"
-  night-panel-2: "#1f1e2e"
-  night-ink: "#eceaf6"
-  night-muted: "#9d99b3"
-  night-line: "#2b2a3d"
+  panel-2: "#f6f7f9"
+  ink: "#15171a"
+  muted: "#5f6670"
+  line: "#d5d9de"
+  alert: "#e5482a"
+  alert-text: "#b3301a"
+  good: "#1a7346"
+  flac-teal: "#0f6b73"
+  mp3-slate: "#56606c"
+  night-ground: "#0f1114"
+  night-panel: "#181b1f"
+  night-panel-2: "#20242a"
+  night-ink: "#e9ebee"
+  night-muted: "#9aa1ab"
+  night-line: "#2c3137"
+  night-alert: "#ff6a4d"
+  night-alert-text: "#ff8a70"
+  night-good: "#4cc38a"
+  night-flac-teal: "#3fb8c0"
+  night-mp3-slate: "#9aa5b1"
 typography:
-  display:
-    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
-    fontSize: "24px"
+  brand:
+    fontFamily: "Public Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+    fontSize: "21px"
     fontWeight: 750
-    lineHeight: 1.2
     letterSpacing: "-0.02em"
   headline:
-    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
-    fontSize: "23px"
+    fontFamily: "Public Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+    fontSize: "22px"
     fontWeight: 700
     lineHeight: 1.2
     letterSpacing: "-0.015em"
   title:
-    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Public Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
     fontSize: "19px"
     fontWeight: 700
-    lineHeight: 1.3
     letterSpacing: "-0.015em"
   body:
-    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
+    fontFamily: "Public Sans, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.45
-    fontFeature: "\"cv11\", \"ss01\", \"tnum\""
-  body-strong:
-    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
-    fontSize: "15px"
-    fontWeight: 650
-    lineHeight: 1.45
-  meta:
-    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
-    fontSize: "13px"
-    fontWeight: 400
-    lineHeight: 1.45
+    fontFeature: "tnum"
   label:
-    fontFamily: "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif"
-    fontSize: "11px"
-    fontWeight: 650
-    lineHeight: 1.3
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontSize: "10.5px"
+    fontWeight: 500
+    lineHeight: 1.4
     letterSpacing: "0.08em"
-  mono:
-    fontFamily: "ui-monospace, monospace"
-    fontSize: "11px"
-    fontWeight: 400
-    lineHeight: 1.35
+  figure:
+    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontSize: "13px"
+    fontWeight: 600
+    fontFeature: "tnum"
 rounded:
-  tag: "6px"
-  sm: "8px"
-  thumb: "10px"
-  control: "11px"
-  md: "14px"
-  lg: "20px"
-  pill: "999px"
+  badge: "4px"
+  tab: "6px"
+  control: "8px"
+  panel: "10px"
+  round: "50%"
 spacing:
   xs: "4px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "22px"
+  sm: "6px"
+  md: "8px"
+  lg: "10px"
+  xl: "14px"
 components:
   button:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
     padding: "9px 15px"
-  button-small:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.control}"
-    padding: "4px 9px"
+  button-hover:
+    backgroundColor: "{colors.panel-2}"
   button-primary:
-    backgroundColor: "{colors.signal-violet}"
+    backgroundColor: "{colors.ink}"
     textColor: "{colors.panel}"
     rounded: "{rounded.control}"
     padding: "9px 15px"
   button-danger:
-    backgroundColor: "{colors.bad}"
+    backgroundColor: "{colors.alert-text}"
     textColor: "{colors.panel}"
     rounded: "{rounded.control}"
-    padding: "9px 15px"
-  button-ghost:
-    textColor: "{colors.signal-violet}"
-    rounded: "{rounded.control}"
-    padding: "9px 15px"
-  queue-tab:
+  decision-button:
     backgroundColor: "{colors.panel}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
-    padding: "6px 12px"
-  queue-tab-selected:
-    backgroundColor: "{colors.signal-violet}"
+    rounded: "{rounded.control}"
+    height: "48px"
+  tab:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.tab}"
+    padding: "7px 11px"
+  tab-selected:
+    backgroundColor: "{colors.ink}"
     textColor: "{colors.panel}"
-    rounded: "{rounded.pill}"
-    padding: "6px 12px"
-  badge:
-    backgroundColor: "{colors.panel-2}"
-    textColor: "{colors.muted}"
-    rounded: "{rounded.pill}"
-    padding: "1px 8px"
+  bandhead:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.panel}"
+    typography: "{typography.label}"
+    padding: "7px 12px"
   badge-flac:
-    textColor: "{colors.master-violet}"
-    rounded: "{rounded.pill}"
-    padding: "1px 8px"
+    textColor: "{colors.flac-teal}"
+    rounded: "{rounded.badge}"
+    padding: "0 6px"
   badge-mp3:
-    textColor: "{colors.tape-amber}"
-    rounded: "{rounded.pill}"
-    padding: "1px 8px"
-  album-row:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.md}"
-    padding: "10px"
-  input-search:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.control}"
-    padding: "9px 12px"
-  player:
-    rounded: "{rounded.lg}"
-    padding: "10px 12px"
-  play-button:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
-    size: "32px"
+    textColor: "{colors.mp3-slate}"
+    rounded: "{rounded.badge}"
+    padding: "0 6px"
 ---
 
 # Design System: Sift
 
 ## Overview
 
-**Creative North Star: "The Quiet Console"**
+**Creative North Star: "The Pass and the Board"**
 
-Sift is an instrument for judging recordings. Its surfaces are calm and precise: cool lavender-tinted
-paper in light mode, deep violet-black in dark mode, white or near-black panels with hairline borders,
-and readings set in tabular figures. The interface should feel like a well-made console. Things stay
-quiet until one of them matters, and then that one thing lights up.
+Every album is a boarding pass from the copy Simon already has to the copy he might keep, and every queue is a departures board ranked by arrival. The pass is printed matter: a white panel on a light grey ground, segments split by dashed perforations, round ticket notches where the tear line meets the edge, small uppercase mono captions over plain figures. The board is ruled: an ink header band, hairline rows, fixed columns, mono numbers that line up.
 
-Colour carries meaning, never decoration. The violet-to-azure signal marks whatever is live or about
-to act: the decision button, the selected queue, the playing track. Master Violet and Tape Amber mark
-which recording you are looking at or hearing. Green, amber and red report a check's result. Everything
-else is ink, muted grey and line.
+The system is flat and literal. Depth comes from the ground/panel contrast and hairlines, never from shadow, glow, blur or gradient. One alert colour carries everything that needs attention (a sharp cut, a new row, a verdict that says listen first); the two formats have their own fixed colours, FLAC teal and MP3 slate. Everything else is ink, grey and white. Dark mode is the night board: ink ground, slate panels, the same alert, brighter.
 
-Density is moderate: a single centred column, at most 900px wide, that works the same on a phone and at
-a desk. Light and dark follow the system setting, and both are first-class.
+Density is a working tool's: 15px body, 4 to 14px rhythm, a full-width decision bar fixed to the bottom on every screen size.
 
 **Key Characteristics:**
-- One centred column (max 900px), equally usable by thumb and keyboard.
-- Quiet surfaces, with lift and colour kept for the live element.
-- FLAC and MP3 always identifiable by colour as well as by label.
-- Tabular figures everywhere, so durations, counts and Hz line up.
-- Light and dark modes are complete pairs, not one mode inverted.
+- The pass header: album, then FROM → TO, GATE, ARRIVED segments behind dashed perforations, then a tinted VERDICT.
+- The track board: fixed columns (no. | track and length | ends at, with a cut bar against Sift's line | LUFS).
+- Ruled boards with an ink header band; a new row stays lit in the alert colour until seen.
+- Mono only for labels and figures; Public Sans for everything that is read.
+- Flat: hairlines and tonal ground, no gradients, glow, blur or floating cards.
 
 ## Colors
 
-A cool, low-chroma neutral base, one signal gradient, two format colours and three status colours.
+Ink on grey and white, one alert, two format colours.
 
 ### Primary
-- **Signal Violet → Azure** (`signal-violet` → `signal-azure`, 135° gradient; `-dark` pair in dark mode): the live element only. That means the primary decision button, the selected queue tab, the playing track's button, the player's play/pause, a checked switch, "new" and decision badges, focus rings and links.
+- **Ink** (ink / night-ink): the "accent" of this world. Text, outlined button borders, the filled primary button, the selected tab, the board's header band, Sift's dashed line on the cut bar, focus rings. In dark mode it inverts to near-white and fills read as light-on-dark.
 
 ### Secondary
-- **Master Violet** (`master-violet`, `master-violet-dark`): the FLAC side. FLAC badges are tinted with it, and so is the player's FLAC tag.
-- **Tape Amber** (`tape-amber`, `tape-amber-dark`): the MP3 side, used the same way.
+- **Departure Alert** (alert / night-alert): bars and marks only. The sharp-cut bar fill, the legend key, a lit row's border and 6% tint, the verdict segment's 7% tint, the selection highlight. Never used for text.
+- **Alert Text** (alert-text / night-alert-text): the alert as text and as a fill behind white text. Verdict headline and label, sharp-cut figures, "low" readings, the danger button, NEW badges, the fresh status pill. `--warn` is the same value; there is no separate yellow.
 
 ### Tertiary
-- **Good / Warn / Bad** (`good`, `warn`, `bad` and their `-dark` pairs): check results only. A track match, a differing release fact, a damaged file, a failed staged decision. Bad also fills the danger button. Status colours are always used as text, a 10% tint behind it and a 28–35% border, never as a solid block, except on the danger button.
+- **FLAC Teal** (flac-teal / night-flac-teal): the FLAC side everywhere. TO FLAC on the pass, FLAC badges and side tags, a gentle-fade cut bar (tapered end) and its legend key, "fade" figures.
+- **MP3 Slate** (mp3-slate / night-mp3-slate): the MP3 side. FROM MP3, MP3 badges and side tags, MP3 cut bars.
+- **Matched Green** (good / night-good): a confirmed pair (the match mark between MP3 and FLAC) and the staged note's tint. Rare.
 
 ### Neutral
-- **Lavender Paper** (`lavender-paper` / `night-paper`): the page. In the top corners, a soft radial wash of the signal colours (14–16%) is the only atmosphere.
-- **Panel** (`panel` / `night-panel`): rows, the track table, dialogs, menus and tabs.
-- **Panel 2** (`panel-2` / `night-panel-2`): recessed surfaces. Table header, inputs, neutral badges, `kbd`.
-- **Ink** (`ink` / `night-ink`): text.
-- **Muted** (`muted` / `night-muted`): secondary text, counts, blurbs, table headings.
-- **Line** (`line` / `night-line`): every border and divider. Also the empty switch track and the placeholder behind images.
-
-### Text on colour
-Every fill carries its text at 4.5:1 or better. In light mode the fills are dark enough for white text, and each status or format colour is dark enough to read as text on its own 10% tint. In dark mode the fills are bright, so text on them (`--accent-text`) is the page's near-black ink, never white.
+- **Terminal Grey** (ground / night-ground): page ground, and the fill of the ticket notches so they read as holes.
+- **Pass White** (panel / night-panel): every pass, board, dialog, top bar and bottom bar.
+- **Stub Grey** (panel-2 / night-panel-2): table header row, button hover, empty cut-bar track, empty covers.
+- **Caption Grey** (muted / night-muted): segment labels, secondary figures, blurbs, track lengths.
+- **Hairline** (line / night-line): all borders, perforations and row rules.
 
 ### Named Rules
-**The One Signal Rule.** The violet-to-azure gradient and its glow mark the element that is live or about to act. If two gradients compete in one view, one of them is wrong.
+**The One Alert Rule.** There is one attention colour. Bars and marks use `alert`; text in that colour, and fills behind white text, use `alert-text`. A second warning hue is not added.
 
-**The Two Sides Rule.** Master Violet always means FLAC and Tape Amber always means MP3. Never use either for anything else, and never swap them. Warn is yellow, kept well clear of Tape Amber, so a warning never reads as an MP3 badge.
+**The Two Sides Rule.** FLAC is always teal and MP3 always slate, in badges, tags, bars and the pass. Neither colour is reused for anything else.
 
 ## Typography
 
-**Body Font:** Inter, falling back to the system UI font (-apple-system, BlinkMacSystemFont, Segoe UI, Roboto). Inter is not shipped, so most devices show the system font. Treat the system font as the real face.
-**Mono Font:** ui-monospace, for file paths and key caps.
+**Body Font:** Public Sans (self-hosted, variable 400 to 700, with system sans fallbacks)
+**Label/Mono Font:** JetBrains Mono (self-hosted, 400 to 600, with ui-monospace fallback)
 
-**Character:** A single sans family. Hierarchy comes from weight (400, 500, 650, 700, 750) and small size steps, never from a second face. Tabular figures are on globally (`font-variant-numeric: tabular-nums`), with Inter's `cv11`/`ss01` when it is present.
+**Character:** A plain civic sans for anything read as words, and a ticket-printer mono for captions and numbers. Tabular figures are on for the whole page.
 
 ### Hierarchy
-- **Display** (750, 24px, −0.02em): History totals. The brand wordmark uses the same weight at 21px.
-- **Headline** (700, 23px / 20px on a phone, line-height 1.2): the album title on an album page.
-- **Title** (700, 19px): queue headings.
-- **Body** (400, 15px, line-height 1.45): everything else. Album rows use it at 650 for the album name.
-- **Meta** (400, 13px, muted): reasons, blurbs, status line, release details, track titles at 14px.
-- **Label** (650, 11px, 0.06–0.08em, uppercase): the queue name above an album title (in signal violet) and the track-table heading (muted).
-- **Mono** (11px, line-height 1.35): file paths under tracks. `kbd` uses 12px.
+- **Brand** (750, 21px; 18px on a phone, -0.02em): the Sift wordmark beside the icon in the top-left corner; the way back (All albums) follows it after a hairline.
+- **Headline** (700, 22px; 19px on a phone, line-height 1.2, balanced): the album title on the pass.
+- **Title** (700, 19px): a queue's heading on the list; board headings (16px) on the album page.
+- **Body** (400, 15px, 1.45): everything read. Row titles at 650, reasons and blurbs at 13px in Caption Grey. The verdict headline is 17px/650 in Alert Text.
+- **Label** (mono 500, 10.5px, 0.08em, uppercase): segment captions (FROM, TO, GATE, ARRIVED, VERDICT), board header bands, table column heads. Queue tabs use the same voice at 12px, 0.04em.
+- **Figure** (mono, 11 to 17px, 500 to 700): every measurement and count. Cut-off kHz (13px/600), LUFS, track lengths (11.5px), format lines, dates on the pass (15px/600), tile totals (22px/600), counts beside headings.
 
 ### Named Rules
-**The Aligned Readings Rule.** Durations, counts, Hz and LUFS line up in tabular figures. Never switch them back to proportional figures.
+**The Mono Is Data Rule.** JetBrains Mono appears only on labels and figures. Sentences, titles and buttons are Public Sans.
 
 ## Layout
 
-A single column, centred, at most 900px wide (`main` pads 12px a side; the header and status line pad 16px). Lists are vertical stacks of album rows 8px apart. The album page is a header (cover, queue label, title, artist, totals), then the diagnosis, decisions, tools, and a three-column track table: MP3 | match | FLAC, with a 22px middle column.
+A single centred column, 900px max, with 12px side padding. The top bar and the bottom bar run the full window width behind it (the bottom bar's content aligns to the same column via a computed gutter). Lists are boards: one panel, rows ruled inside it. The album page reads top to bottom: pager, pass, board heading with its legend, track board, then release details and history below the evidence.
 
-Fixed at the bottom is a **dock**, at most 760px wide and 8px from the edges and the safe area. It holds the player and the selection bar in one stack, so neither hides the other. The body reserves 128px at the bottom for it. The queue tabs are a sticky, horizontally scrolling strip under a frosted band that fades out at its edges.
-
-Breakpoints: **560px** narrows the track table's middle column to 16px, shrinks the cover to 92px and gives close-set controls 40px tap areas. **480px** fits the header links on one line by dropping their icons. Small controls carry an invisible hit area of about 44px.
-
-Spacing is set by hand, not a scale. It clusters at 4 / 8 / 12 / 16 / 22px, with 10px and 14px common inside rows and panels.
+Spacing steps are small and frequent: 4, 6, 8, 10, 12, 14px, with 22px between queues. Breakpoints: at 720px and up the pass turns sideways (album left, segments right, the perforation running down between them, the verdict across the bottom); under 560px the track board narrows, spectrograms stack one per row, and decision buttons drop their hints; under 480px the top bar's links lose their icons to stay on one line. The decision bar is always one row, three buttons, the middle one 1.3 times wider. Small controls carry an invisible hit area so each is about 44px to a finger.
 
 ## Elevation & Depth
 
-Lift is soft and low: two ambient shadows, plus a coloured glow reserved for the signal. Rows, tables, tiles and inputs sit on the resting shadow. Menus, the player, the selection bar, toasts and the sign-in card use the lifted shadow. Glass (panel at 78–88% with an 12–18px backdrop blur) is used only for things that float over content: the dock, toasts, the sticky tab strip and dialog backdrops. In dark mode the shadows deepen to plain black.
+Flat. Panels sit on the grey ground with a 1px hairline and no shadow (`--shadow: none`). Hierarchy comes from ground versus panel, the ink header band, and the alert tint.
+
+One shadow exists, for things that genuinely sit above the page: dialogs, the menu popover, the toast, the sign-in card and the bottom bars (player, selection, decisions).
 
 ### Shadow Vocabulary
-- **Resting** (`0 1px 2px rgba(26,24,48,.05), 0 4px 14px rgba(26,24,48,.06)`): rows, the track table, tiles, release details.
-- **Lifted** (`0 2px 4px rgba(26,24,48,.06), 0 12px 28px rgba(26,24,48,.12)`): menus, player, toasts, a row on hover.
-- **Signal glow** (`0 4px 16px` signal violet at 35%): only on gradient-filled elements.
-- **Dialog** (`0 24px 60px rgba(0,0,0,.35)`): dialogs only.
+- **Overlay lift** (`0 10px 30px rgba(21,23,26,.14)`; dark `rgba(0,0,0,.5)`): overlays and fixed bars only.
 
 ### Named Rules
-**The Float-Means-Glass Rule.** Only elements that float over scrolling content get backdrop blur. Panels in the flow are opaque.
+**The Paper Rule.** Panels in the page flow are paper on a counter: hairline, no shadow. Only overlays lift.
 
 ## Shapes
 
-Gently rounded, never sharp and never blobby. Six radii, each tied to a size of thing: 6px for the player's tiny FLAC/MP3 tags, 8px for spectrograms, side covers and the brand mark, 10px for thumbnails, 11px for every control (buttons, inputs, selects), 14px for rows, panels and the cover, and 20px for the floating surfaces (player, selection bar, dialogs, sign-in card). Pills (999px) are for tabs, badges and status chips. Circles are for play, skip and the ⋯ menu. Borders are always 1px `line`. The diagnosis box alone adds a 3px signal-violet left edge.
+Gently rounded rectangles: panels 10px, controls and inputs 8px, tabs 6px, cover thumbnails 6px, badges 4px, the cut bar 1px. Circles for play and transport buttons. The signature forms are the dashed 1px perforation between pass segments (and between history tiles), the 14px ticket notches punched where a perforation meets the pass edge, and the dashed vertical tick of Sift's line on each cut bar. A gentle fade is drawn as a bar whose end tapers off; a sharp cut ends square.
 
 ## Components
 
 ### Buttons
-Restrained by default. The colour belongs to the decision.
-- **Shape:** gently rounded (11px), 1px line border, 9px × 15px padding, weight 500. Small buttons are 4px × 9px at 13px.
-- **Default:** panel background, ink text, a hairline shadow. On hover only the border tints toward violet (40%). On press the button scales to 0.97.
-- **Primary:** signal gradient with white text and the signal glow. On hover, brightness rises 8%.
-- **Danger:** the bad colour fading toward orange, with a matching glow. Only for the bin's destructive confirmations.
-- **Ghost:** transparent, violet text. On hover, a 10% violet wash. Used for the header links and menu items.
-- **Disabled:** 40% opacity.
+- **Shape:** gently rounded (8px), 1.5px ink outline on Pass White, 500 weight, 9px 15px.
+- **Primary:** filled ink with Pass White text, no border (inverts in dark mode).
+- **Danger:** filled Alert Text with white text, for emptying the bin.
+- **Ghost:** transparent, used for the top bar's links and the menu.
+- **Hover / Press:** hover fills Stub Grey (primary brightens 8%); press scales to 0.97; focus is a 2px ink outline, 2px offset.
 
-### Queue tabs and status chips
-- **Queue tab:** pill, panel background, 13px/500, with the count after the name. The selected tab takes the signal gradient and glow, and its count drops to 85% opacity.
-- **Status chip** (header): a smaller pill (12px, muted, bold count). A **fresh** chip takes the signal gradient.
+### Decision Bar (signature)
+Fixed full-width at the bottom, flat Pass White with a hairline top border. One row of ink-outlined text buttons (Keep FLAC, Get a better FLAC, Put in the bin), 48px tall, 600 weight, no icons.
 
-### Badges
-Pills at 11px/500, 1px × 8px. Neutral badges are panel-2 with muted text. A semantic badge (FLAC, MP3, warn, bad) is that colour as text, a 10% tint behind it and a 28–35% border. Decision and new badges take the signal gradient.
+### The Pass (signature)
+A Pass White panel (10px) with the cover (104px; 80px on a phone) and title, then a row of segments behind a dashed perforation with two ticket notches. Each segment is a mono caption over a value: FROM → TO in format colours with a mono format line, GATE (the queue), ARRIVED (mono date). The VERDICT segment closes the pass, tinted 7% alert when the album needs a careful look, its caption and headline then in Alert Text.
 
-### Album rows
-- **Corner Style:** 14px. **Background:** panel. **Border:** 1px line. **Shadow:** resting.
-- A 56px thumbnail (10px radius), then the title (650, ellipsised), the reason (13px muted) and badges.
-- A linked row lifts 1px on hover to the lifted shadow, and its border tints violet (35%).
-- A missing cover shows a soft violet-to-azure tint with a ♪.
+### Track Board (signature)
+A ruled panel with a Stub Grey header row of mono column labels. Rows: round play button, mono track number, title over mono length, "ends at" (kind word, kHz figure, and the cut bar on a 16 to 22 kHz scale crossed by Sift's dashed line), LUFS. A legend above names the three marks: sharp cut, gentle fade, Sift's line. With an MP3 present it becomes MP3 | match | FLAC, the match mark green when the pair agrees.
 
-### Track table
-The core comparison. The MP3 column, a 22px match column, then the FLAC column, with a panel-2 uppercase header. The match mark is bold: good for the same recording, warn for a different one. Rows tint 4% violet on hover. Spectrograms sit in the same three columns on black, 8px radius.
+### Boards / Lists
+A Pass White panel with an ink header band (mono labels, count right-aligned) and hairline-ruled rows: 56px cover, title, reason, then badges. A lit row has an inset 1.5px alert border and a 6% alert tint until it has been seen.
+
+### Chips
+- **Badges:** 11px, 4px radius, a 10% tint of their colour with a 28 to 35% border. FLAC and MP3 badges are mono. NEW is a solid Alert Text fill.
+- **Status pills:** small Pass White pills with mono counts; one turns solid alert when new albums arrived.
+- **Queue tabs:** mono uppercase tabs in a sticky strip on the ground; selected is filled ink.
 
 ### Inputs / Fields
-- **Style:** 11px radius, 1px line, 9px × 12px. Search and select sit on panel with the resting shadow; password and dialog selects sit on panel-2.
-- **Focus:** the border turns signal violet, with a 3px violet ring at 22%. Elsewhere, focus is a 2px violet outline offset 2px.
-- **Select:** the native arrow is replaced by a 16px chevron icon, with light and dark versions.
-- **Switch:** a 38 × 22 track in line colour, turning to the signal gradient when on, with a white 18px knob.
+Pass White fields, 1px hairline, 8px radius, 9px 12px. Focus moves the border to ink with a 3px 22% ink ring. Selects draw their own chevron.
 
-### Navigation
-The header is the brand (icon plus 21px/750 wordmark), then ghost links and a circular ⋯ menu in the signal gradient that rotates 90° when open. Under it is the muted status line with chips. On a phone (≤480px) the links lose their icons so all of them fit on one line.
-
-### Player (signature)
-A frosted glass bar docked at the bottom (20px radius, lifted shadow). It has a 44px gradient play/pause, 34px skip circles, the track label with a solid **FLAC** or **MP3** tag (Master Violet / Tape Amber, white 10px/750 text), and a progress slider. While a track buffers, its glyph is replaced by a turning ring. This is where the two sides meet, and it is the one place the format colours are solid.
+### Spectrograms
+Black-ground plots stretched to their box (8:3; 5:2 on a phone), with faint dashed kHz ticks, Sift's line as a dashed pale-yellow rule (chosen for legibility on black; plot-only), and a solid white line where the sound stops. Mark labels sit on dark translucent chips.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep the signal gradient for the one live or acting element in a view: the primary decision, the selected tab, the playing track.
-- **Do** mark every FLAC/MP3 distinction with Master Violet / Tape Amber and a text label, never colour alone.
-- **Do** report check results as tinted text plus a border (10% fill, 28–35% border), keeping solid fills for the danger button.
-- **Do** design every new screen in both light and dark, using the existing variable pairs.
-- **Do** give every small control a hit area of about 44px, and make sure it works the same by tap and by key.
-- **Do** honour `prefers-reduced-motion`: animations off, with spinners slowed rather than removed.
+- **Do** split pass segments with a 1px dashed hairline and punch ticket notches where the perforation meets the edge.
+- **Do** use the alert colour for bars and marks and Alert Text for alert-coloured words and fills; nothing else gets a warning hue.
+- **Do** keep FLAC teal and MP3 slate on every surface that names a format.
+- **Do** set every figure and caption in JetBrains Mono with tabular numbers, and every sentence in Public Sans.
+- **Do** head boards with an ink band and rule their rows with hairlines.
+- **Do** keep the decision bar flat, full width and one row.
+- **Do** keep the brand icon (`public/icon.svg`, with its PNGs rendered from it): a white funnel on ink with an alert-orange line across its mouth, Sift's line. It holds the top-left corner of the bar.
 
 ### Don't:
-- **Don't** add a second accent hue or a second font family.
-- **Don't** put glass or backdrop blur on panels that scroll with the content.
-- **Don't** use colour as decoration. Every coloured thing either acts, identifies a side, or reports a result. (The always-glowing ⋯ button and brand-icon glow are older exceptions to this.)
-- **Don't** show proportional figures in durations, counts or measurements.
-- **Don't** add motion beyond short state feedback: about 0.12–0.35s eases, a 1px lift and a 0.97 press.
+- **Don't** use gradients, glow, glass or blur on any surface.
+- **Don't** shadow panels in the page flow; the overlay lift is for overlays and fixed bars only.
+- **Don't** add a second warning colour (yellow, amber) to the interface; `--warn` is the alert. The spectrogram's pale-yellow line lives only on the black plot.
+- **Don't** set sentences, titles or buttons in mono.

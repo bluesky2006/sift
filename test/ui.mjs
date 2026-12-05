@@ -387,8 +387,10 @@ try {
   check(said.includes('FLAC is the 2012 reissue; MP3 is the 1971 original.'), `details say which release is which (${said})`);
   await page.click('#facts summary');
   check(await page.locator('#facts tr.differ').count() === 3, 'differences are highlighted: release, year, label');
-  check((await page.locator('.totals').textContent()).includes('MP3 1:00 · 1 tracks · got 12 Jan 2019') && (await page.locator('.totals').textContent()).includes('FLAC 1:00 · 1 tracks · got 17 Sep 2026'),
-    'the header says when each side arrived');
+  check((await page.locator('.totals').textContent()).includes('MP3 16/44.1 · 1 trk · 1:00 · got 12 Jan 2019')
+    && (await page.locator('.totals').textContent()).includes('FLAC 16/44.1 · 1 trk · 1:00')
+    && (await page.locator('.arrived .adate').textContent()) === '17 Sep' && (await page.locator('.arrived .fig').textContent()) === '2026',
+    'the pass says what each side is, and when each arrived');
   check((await page.locator('#facts').textContent()).includes('17 Sep 2026, 08:11'), 'release details give the full date and time');
   check((await page.locator('#facts').textContent()).includes('R2 1234'), 'catalogue number from the tags');
   check(await page.locator('.tmeta .low').count() === 0 && (await page.locator('.tmeta').first().textContent()).includes('to 16.0 kHz'), 'tracks show where they stop');
@@ -427,8 +429,9 @@ try {
   await page.goto(BASE + '/app#/album/3');
   await page.waitForSelector('.tmeta');
   check(await page.locator('.tmeta .low').count() === 1, 'a FLAC track stopping short is marked');
-  check(await page.locator('.spec').count() > 0 && (await page.locator('#tcancel').textContent()).includes('Hide spectrograms'),
-    'a suspect album opens on its spectrograms');
+  check(await page.locator('.spec').count() === 0 && await page.locator('.cutbar').count() > 0 && await page.locator('#tspectra').count() === 1
+    && (await page.locator('.pass .headline').textContent()) === '1 of 1 cut sharp below 20.5 kHz',
+    'a suspect album opens on its board of cut-offs, with the count in the verdict and spectrograms a tap away');
   check(await page.evaluate(() => !!(document.querySelector('.tracks').compareDocumentPosition(document.querySelector('.source')) & Node.DOCUMENT_POSITION_FOLLOWING)),
     'who sent it comes after the evidence');
   check((await page.locator('.source').textContent()).includes('faker99') && (await page.locator('.source .bad').textContent()) === '2 suspect or damaged', 'the source user and their record show');
@@ -442,8 +445,8 @@ try {
   await page.goto(BASE + '/app#/album/3'); await page.waitForSelector('.tracks');
   check((await page.locator('.tmeta .low').textContent()) === 'sharp cut at 16.0 kHz', 'a sharp cut below the line says so, in red');
   await page.goto(BASE + '/app#/album/9'); await page.waitForSelector('.tracks');
-  check((await page.locator('.tmeta').textContent()).includes('fades out by 19.2 kHz') && await page.locator('.tmeta .low').count() === 0,
-    'a gentle fade below the line says so, and is not red');
+  check((await page.locator('.ends').getAttribute('title')) === 'Fades out by 19.2 kHz' && (await page.locator('.ends .ekind').textContent()) === 'fade'
+    && await page.locator('.ends .low').count() === 0, 'a gentle fade below the line says so, and is not red');
   await page.click('#tspectra'); await page.waitForSelector('.smark.cut');
   check((await page.locator('.smark.rule i').textContent()) === "20.5 kHz, Sift's line" && (await page.locator('.smark.cut b').textContent()) === 'Fades out by 19.2 kHz',
     "the spectrogram draws Sift's line and names the fade");

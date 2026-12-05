@@ -41,7 +41,7 @@ function headers(extra = {}) {
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
     'Content-Security-Policy':
-      "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; "
+      "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self'; "
       + "connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
     ...extra,
   };
@@ -165,10 +165,12 @@ async function artworkList() {
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.webmanifest': 'application/manifest+json',
+  '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2',
 };
 const STATIC = new Set(['/app.js', '/style.css', '/login.js', '/icon.svg', '/chevron.svg', '/chevron-dark.svg', '/apple-touch-icon.png',
-  '/icon-192.png', '/icon-512.png', '/site.webmanifest']);
+  '/icon-192.png', '/icon-512.png', '/site.webmanifest',
+  // self-hosted, so no font host is ever asked (the CSP allows fonts from here only)
+  '/fonts/public-sans-latin.woff2', '/fonts/public-sans-latin-ext.woff2', '/fonts/jetbrains-mono-latin.woff2', '/fonts/jetbrains-mono-latin-ext.woff2']);
 
 async function serveStatic(res, name) {
   try {
