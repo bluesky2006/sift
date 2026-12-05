@@ -11,10 +11,10 @@ colors:
   master-violet-dark: "#a58bff"
   tape-amber-dark: "#f0b252"
   good: "#1f9d63"
-  warn: "#925c08"
+  warn: "#736a00"
   bad: "#c4303f"
   good-dark: "#45d08e"
-  warn-dark: "#f0b252"
+  warn-dark: "#e8d84a"
   bad-dark: "#ff6b7a"
   lavender-paper: "#f4f3f8"
   panel: "#ffffff"
@@ -210,7 +210,7 @@ Every fill carries its text at 4.5:1 or better. In light mode the fills are dark
 ### Named Rules
 **The One Signal Rule.** The violet-to-azure gradient and its glow mark the element that is live or about to act. If two gradients compete in one view, one of them is wrong.
 
-**The Two Sides Rule.** Master Violet always means FLAC and Tape Amber always means MP3. Never use either for anything else, and never swap them.
+**The Two Sides Rule.** Master Violet always means FLAC and Tape Amber always means MP3. Never use either for anything else, and never swap them. Warn is yellow, kept well clear of Tape Amber, so a warning never reads as an MP3 badge.
 
 ## Typography
 

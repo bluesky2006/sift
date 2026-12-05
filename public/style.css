@@ -2,7 +2,7 @@
   color-scheme: light dark;
   --bg: #f4f3f8; --panel: #fff; --panel-2: #f8f7fc; --text: #1a1830; --muted: #6c6981; --line: #e3e1ec;
   /* each dark enough to carry white text, and to be read as text on its own 10% tint (4.5:1) */
-  --accent: #5b4ce6; --accent-2: #2b6cd4; --accent-text: #fff; --good: #1f9d63; --warn: #925c08; --bad: #c4303f;
+  --accent: #5b4ce6; --accent-2: #2b6cd4; --accent-text: #fff; --good: #1f9d63; --warn: #736a00; --bad: #c4303f;
   --flac: #7050e2; --mp3: #985a08;
   --grad: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
   --shadow: 0 1px 2px rgba(26, 24, 48, .05), 0 4px 14px rgba(26, 24, 48, .06);
@@ -17,7 +17,7 @@
   :root {
     --bg: #0e0d16; --panel: #181725; --panel-2: #1f1e2e; --text: #eceaf6; --muted: #9d99b3; --line: #2b2a3d;
     /* the dark theme's fills are bright, so text on them is dark */
-    --accent: #8b7cff; --accent-2: #4f9bff; --accent-text: #0e0d16; --good: #45d08e; --warn: #f0b252; --bad: #ff6b7a;
+    --accent: #8b7cff; --accent-2: #4f9bff; --accent-text: #0e0d16; --good: #45d08e; --warn: #e8d84a; --bad: #ff6b7a;
     --flac: #a58bff; --mp3: #f0b252;
     --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 14px rgba(0, 0, 0, .25);
     --shadow-lift: 0 2px 4px rgba(0, 0, 0, .35), 0 14px 32px rgba(0, 0, 0, .45);
@@ -266,6 +266,13 @@ dialog[open] { animation: pop .2s ease both; }
 dialog::backdrop { background: rgba(10, 8, 25, .45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 dialog form { display: grid; gap: 12px; }
 dialog p { margin: 0; color: var(--muted); }
+/* Approve's list of albums: scrolls inside the dialog rather than past the buttons */
+.dlist { display: grid; gap: 12px; max-height: min(50vh, 380px); overflow: auto; padding: 2px; }
+.dlist h4 { margin: 0 0 6px; font-size: 13px; font-weight: 650; }
+.dlist ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.dlist li { display: grid; gap: 2px; }
+.dlist .dname { font-weight: 600; font-size: 14px; }
+.dlist .dwhy { font-size: 13px; color: var(--muted); }
 .dbuttons { display: flex; justify-content: flex-end; gap: 8px; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom));
   width: max-content; max-width: min(420px, calc(100% - 32px)); padding: 11px 16px; border-radius: 14px; font-size: 14px;
@@ -291,6 +298,8 @@ dialog p { margin: 0; color: var(--muted); }
 .verdict .decisions { margin: 0; }
 .verdict > :last-child, .verdict .reasons:has(+ .decisions:empty) { margin-bottom: 0; }
 .decisions:empty { display: none; }
+/* who sent it and what Lidarr says: background, below the evidence */
+.after { margin-top: 16px; }
 /* the album's tools act at once and move nothing, so they sit quieter than the decisions */
 .albumtools > button:not(.primary), .albumtools > a.button { background: transparent; box-shadow: none; padding: 7px 12px; font-size: 14px; }
 .albumtools .switch { margin: 0 0 0 6px; font-size: 14px; }
@@ -366,7 +375,10 @@ body:has(#decidebar:not([hidden])) { padding-bottom: calc(210px + env(safe-area-
 .spec.one .side { display: none; }               /* only the FLAC: the column says so */
 .smark { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; }
 .smark.tick { border-top: 1px dashed rgba(255, 255, 255, .22); }
-.smark i { position: absolute; left: 5px; bottom: 1px; font-size: 10px; font-weight: 600; line-height: 1; font-style: normal; color: rgba(255, 255, 255, .75); }
+.smark i { position: absolute; left: 5px; bottom: 2px; font-size: 11px; font-weight: 600; line-height: 1; font-style: normal; color: #fff;
+  padding: 1px 4px; border-radius: 4px; background: rgba(0, 0, 0, .55); }
+.smark.rule { border-top: 1px dashed rgba(255, 214, 102, .85); z-index: 1; }   /* its label stays readable over a cut line just below */
+.smark.rule i { color: #ffd666; background: rgba(0, 0, 0, .85); bottom: auto; top: 3px; }   /* below its line: the line sits near the top edge */
 .smark.cut { border-top: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
 .smark.cut.early { border-top-color: #ff6b7a; }
 .smark b { position: absolute; right: 6px; top: 5px; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 650;

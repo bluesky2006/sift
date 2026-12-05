@@ -1149,7 +1149,8 @@ def write_queue(items, checked=False):
     items.sort(key=lambda i: (i["artist"].casefold(), i["title"].casefold()))
     meta = {"built": now(),
             "checked": now() if checked else old.get("checked"),
-            "previous_check": old.get("checked") if checked else old.get("previous_check")}
+            "previous_check": old.get("checked") if checked else old.get("previous_check"),
+            "suspect_hz": SUSPECT_HZ}       # the page draws the line it judges by
     fm.save_json(QUEUE, {**meta, "items": items})
 
 

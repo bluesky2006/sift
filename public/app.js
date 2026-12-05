@@ -190,10 +190,12 @@ function toast(text) {
 
 // A promise-shaped <dialog>. With `password`, resolves to the password typed.
 // With `choices`, resolves to { choice } holding the index picked.
-function ask({ title, body, ok = 'OK', password = false, danger = false, error = '', choices = null, chosen = 0 }) {
+function ask({ title, body, list = '', ok = 'OK', password = false, danger = false, error = '', choices = null, chosen = 0 }) {
   const d = $('dialog');
   $('dtitle').textContent = title;
   $('dbody').textContent = body;
+  $('dlist').innerHTML = list;                // markup the caller built with esc()
+  $('dlist').hidden = !list;
   $('dok').textContent = ok;
   $('dok').classList.toggle('danger', danger);
   $('dpassword').hidden = !password;
@@ -653,6 +655,24 @@ async function renderArtwork(id, search = false) {
   if (!a.searched && !search) $('artsearch').click();     // opening an unsearched album searches it
 }
 
+// What the Approve question lists: the albums under each decision, with why each is here and
+// what to watch for, so nothing rests on remembering the album pages
+function approveList(go) {
+  const groups = new Map();
+  for (const e of go) {
+    if (!groups.has(e.decision)) groups.set(e.decision, []);
+    const i = state.items.find((x) => x.id === e.id) || { artist: '?', title: `album ${e.id}`, reasons: [] };
+    const adds = e.decision === 'keep_flac' && i.no_mp3 && !i.refetched;
+    const flags = [adds ? '<span class="badge warn">No MP3: adds an album you didn\'t have</span>' : '',
+      i.suspect ? `<span class="badge bad">FLAC stops at ${khz(i.suspect.hz)}</span>` : ''].join('');
+    groups.get(e.decision).push({ adds, html: `<li><span class="dname">${esc(i.artist)} — ${esc(i.title)}</span>`
+      + `<span class="dwhy">${esc((i.diagnosis && i.diagnosis.text) || (i.reasons || [])[0] || '')}</span>`
+      + `${e.release ? `<span class="dwhy">Release: ${esc(e.release)}</span>` : ''}${flags ? `<span class="badges">${flags}</span>` : ''}</li>` });
+  }
+  return [...groups].map(([d, rows]) => `<section><h4>${esc(stagedName({ decision: d }))} · ${rows.length}</h4><ul>`
+    + rows.sort((x, y) => y.adds - x.adds).map((r) => r.html).join('') + '</ul></section>').join('');
+}
+
 // Approving is the step that moves files: it confirms, naming what each decision will do.
 function renderApproveButton() {
   const b = $('applystaged');
@@ -661,11 +681,8 @@ function renderApproveButton() {
   b.innerHTML = `${ic('checks')}Approve ${go.length}`;
   b.disabled = !go.length;
   b.onclick = async () => {
-    const counts = {};
-    for (const e of go) counts[e.decision] = (counts[e.decision] || 0) + 1;
-    const body = Object.entries(counts).map(([d, n]) => `${DECISION_TEXT[d][0]}: ${n}`).join(' · ')
-      + '. Each album gets its own bin entry, so each can be undone on its own.';
-    const ok = await ask({ title: `Approve ${go.length} decision${go.length === 1 ? '' : 's'}?`, body, ok: 'Approve' });
+    const body = 'Each album gets its own bin entry, so each can be undone on its own.';
+    const ok = await ask({ title: `Approve ${go.length} decision${go.length === 1 ? '' : 's'}?`, body, list: approveList(go), ok: 'Approve' });
     if (!ok) return;
     go.forEach((e) => { unticked.delete(e.id); approving.add(e.id); });
     view.querySelectorAll('.stagedrow').forEach((r) => {
@@ -871,7 +888,7 @@ function cell(a, side, idx, rowIdx) {
   return `<div class="cell"><button class="play" data-side="${side}" data-idx="${idx}" data-row="${rowIdx}" aria-label="Play the ${side === 'flac' ? 'FLAC' : 'MP3'} of ${esc(t.title || t.name)}">${ic('play')}</button>
     <span class="ttext"><span class="ttitle">${trackNo(a[side].tracks, t)}${esc(t.title || t.name)}</span>
     <span class="tmeta">${clock(t.secs)} · ${esc(t.fmt)}${t.cutoff
-      ? ` · <span class="${side === 'flac' && t.short ? 'low' : ''}" title="Highest frequency with sound">to ${khz(t.cutoff)}</span>` : ''}${t.lufs != null
+      ? ` · <span class="${side === 'flac' && t.short ? 'low' : ''}" title="Highest frequency with sound">${side === 'flac' ? cutWords(t) : `to ${khz(t.cutoff)}`}</span>` : ''}${t.lufs != null
       ? ` · <span title="Integrated loudness">${t.lufs.toFixed(1)} LUFS</span>` : ''}</span>${damaged}${(a.dupe || showPaths) && a.paths && a.paths[side][idx]
       ? `<span class="tpath">${esc(a.paths[side][idx])}</span>` : ''}</span></div>`;
 }
@@ -888,6 +905,9 @@ function matchCell(r, k) {
   return `<div class="match ${r.same ? 'same' : 'diff'}" title="similarity ${r.sim}">${r.same ? '✓' : '≠'}</div>`;
 }
 
+// a suspect FLAC is judged by its spectrum, so its page opens on the spectrograms
+const evidenceFirst = (a) => !!(a.flac && a.flac.tracks.length && (a.suspect || (a.health && a.flac.tracks.some((t) => t.short))));
+
 function toolbar(a, watch = '') {
   const hasBoth = a.mp3 && a.flac && a.flac.tracks.length;
   if (mode === 'pair') {
@@ -895,8 +915,8 @@ function toolbar(a, watch = '') {
       : 'Now tap the FLAC track that matches it.'}</span><button id="tdone" class="primary">${ic('check')}Done</button></div>`;
   }
   if (mode === 'spectra') {
-    return `<div class="tools"><span class="hint">Each track's spectrum, up to 22 kHz. The line marks where the sound stops: a FLAC made from an MP3 goes dark well below the top${a.mp3 ? ', at the same height as the MP3' : ''}. Tap a picture to see it full size.</span>
-      <button id="tcancel" class="primary">${ic('check')}Done</button></div>`;
+    return `<div class="tools"><span class="hint">Where each track's sound stops. Red is a sharp cut below Sift's line${a.mp3 ? ', level with the MP3' : ''}, as an MP3 makes; a gentle fade is usually the recording. Tap a picture to enlarge it.</span>
+      <button id="tcancel" class="ghost">${ic('x')}Hide spectrograms</button></div>`;
   }
   if (mode === 'order') {
     const dirty = pending.some((v, k) => v !== k);
@@ -928,6 +948,14 @@ function alignedTable(a) {
   </div>`;
 }
 
+// How a FLAC track's sound ends, as Sift judged it (bin/sift.py stops_short): below its line with a
+// sharp edge is an encoder's cut, as an MP3 makes; below it with a gentle edge is the recording fading
+function cutWords(t, long) {
+  const k = khz(t.cutoff);
+  if (t.short) return t.edge == null ? `${long ? 'Stops early' : 'stops early'} at ${k}` : `${long ? 'Sharp cut' : 'sharp cut'} at ${k}${long ? ', as an MP3 makes' : ''}`;
+  if (state.suspect_hz && t.cutoff < state.suspect_hz) return `${long ? 'Fades out' : 'fades out'} by ${k}`;
+  return long ? `Stops at ${k}` : `to ${k}`;
+}
 // Every picture runs from 0 to SPECTRUM_TOP (server.js draws them so), so a frequency is a height
 const SPECTRUM_TOP = 22050;
 const atHz = (hz) => `${(Math.min(hz, SPECTRUM_TOP) / SPECTRUM_TOP * 100).toFixed(2)}%`;
@@ -937,8 +965,11 @@ function spectrumPic(a, side, idx) {
   const src = `/api/spectrum/${a.id}/${side}/${idx}`;
   const SIDE = side.toUpperCase();
   const early = side === 'flac' && t.short;
-  const stops = !t.cutoff ? '' : t.cutoff >= SPECTRUM_TOP ? 'Sound reaches the top' : `${early ? 'Stops early' : 'Stops'} at ${khz(t.cutoff)}`;
-  const ticks = [5000, 10000, 15000, 20000].map((hz) => `<span class="smark tick" data-at="${atHz(hz)}"><i>${hz / 1000}k</i></span>`).join('');
+  const stops = !t.cutoff ? '' : t.cutoff >= SPECTRUM_TOP ? 'Sound reaches the top' : side === 'flac' ? cutWords(t, true) : `Stops at ${khz(t.cutoff)}`;
+  // Sift's own line replaces the 20k tick, which would sit on top of it
+  const line = state.suspect_hz;
+  const ticks = [5000, 10000, 15000, ...(line ? [] : [20000])].map((hz) => `<span class="smark tick" data-at="${atHz(hz)}"><i>${hz / 1000}k</i></span>`).join('')
+    + (line ? `<span class="smark rule" data-at="${atHz(line)}"><i>${khz(line)}, Sift's line</i></span>` : '');
   const cut = stops ? `<span class="smark cut${early ? ' early' : ''}" data-at="${atHz(t.cutoff)}"><b>${stops}</b></span>` : '';
   return `<a class="specpic" href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="${SIDE} spectrogram${stops ? `: ${stops.toLowerCase()}` : ''}" loading="lazy">`
     + `<span class="side ${side}">${SIDE}</span>${ticks}${cut}</a>`;
@@ -1036,7 +1067,7 @@ async function renderAlbum(id, keepMode = false) {
     return;
   }
   if (location.hash !== `#/album/${id}`) return;       // left while it loaded: don't draw over where we are
-  if (!keepMode || !album || album.id !== a.id) { mode = 'view'; picked = null; }
+  if (!keepMode || !album || album.id !== a.id) { mode = evidenceFirst(a) ? 'spectra' : 'view'; picked = null; }
   album = { ...a, rows: buildRows(a) };
   if (mode === 'order' && (!pending || pending.length !== a.flac.tracks.length)) pending = a.flac.tracks.map((_, k) => k);
   document.title = `${a.artist} — ${a.title} · Sift`;
@@ -1080,20 +1111,23 @@ async function renderAlbum(id, keepMode = false) {
       <p class="totals">${esc(totals)}</p></div>
     </div>
     ${stagedOf(a.id) ? `<p class="stagednote">Staged: <b>${esc(stagedText(stagedOf(a.id)))}</b>. Nothing has moved yet. <button class="ghost small" id="unstage">${ic('x')}Remove</button></p>` : ''}
-    <section class="verdict" aria-label="Why it is here, and what to do">
+    <section class="verdict" aria-label="Why it is here">
       ${diag ? `<p class="diag">${esc(diag.text)}</p>` : ''}
       <ul class="reasons">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
-      <div class="decisions">${mode === 'view' ? buttons.join('') : ''}</div>
     </section>
+    ${toolbar(a, mode === 'view' ? watch : '')}
+    ${mode === 'order' ? orderTable(a) : alignedTable(a)}
+    <div class="after">
     ${a.source ? `<p class="source">From Soulseek user <b>${esc(a.source.user)}</b>${a.source.albums > 1 ? ` · ${a.source.albums} albums from them waiting here` : ''}${a.source.bad
       ? ` · <span class="bad">${a.source.bad} suspect or damaged</span>` : ''}${a.source.blocked ? ' · blocked'
       : ` <button id="block" class="ghost small">${ic('ban')}Block this user</button>`}</p>` : ''}
     ${mode === 'view' ? releaseFacts(a) : ''}
-    ${toolbar(a, mode === 'view' ? watch : '')}
-    ${mode === 'order' ? orderTable(a) : alignedTable(a)}`;
+    </div>`;
+  // the decisions wait at the bottom, in reach, while you look at the evidence above them
+  const barOn = mode === 'view' || mode === 'spectra';
   const bar = $('decidebar');
-  bar.innerHTML = mode === 'spectra' ? buttons.join('') : '';
-  bar.hidden = mode !== 'spectra' || !buttons.length;
+  bar.innerHTML = barOn ? buttons.join('') : '';
+  bar.hidden = !barOn || !buttons.length;
   placeMarks();
 
   const facts = $('facts');

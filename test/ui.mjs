@@ -35,6 +35,7 @@ for (const [name, codec, freq] of [['a.mp3', 'libmp3lame', 440], ['a.flac', 'fla
 const t = (title, secs, track, disc) => ({ name: `${title}.x`, title, secs, fmt: '16-bit / 44.1 kHz', track, disc });
 fs.writeFileSync(path.join(STATE, 'queue.json'), JSON.stringify({
   checked: new Date().toISOString(),
+  suspect_hz: 20500,
   items: [
     { id: 1, artist: 'Band', title: 'Record', queue: 'different', reasons: ['1 MP3 track not matched'],
       diagnosis: { kind: 'pair', suggest: 'pair', text: "Three has no fingerprint match, but the FLAC's Two again is the same length." },
@@ -54,7 +55,7 @@ fs.writeFileSync(path.join(STATE, 'queue.json'), JSON.stringify({
     { id: 3, artist: 'Faker', title: 'Transcode', queue: 'suspect', reasons: ['Possibly a converted MP3: 1 of 1 FLAC tracks stop around 16.0 kHz'],
       allowed: ['keep_flac', 'keep_mp3', 'refetch', 'watch'], watch: false, suspect: { low: 1, of: 1, hz: 16000, mp3_hz: 16000 },
       source: { user: 'faker99', albums: 2, bad: 2, blocked: false },
-      flac: { tracks: [{ ...t('A', 60), cutoff: 16000, short: true }], seconds: 60 }, mp3: { tracks: [t('A', 60)], seconds: 60 },
+      flac: { tracks: [{ ...t('A', 60), cutoff: 16000, edge: 0.4, short: true }], seconds: 60 }, mp3: { tracks: [t('A', 60)], seconds: 60 },
       pairs: [{ m: 0, f: 0, sim: 0.99, same: true }], cover: false, _files: { flac: [], mp3: [] } },
     { id: 4, artist: 'Cband', title: 'Next One', queue: 'different', reasons: ['r'], allowed: ['keep_mp3', 'refetch', 'watch'],
       refetched: { on: '2026-09-21T12:52:00', checked: true },
@@ -66,7 +67,7 @@ fs.writeFileSync(path.join(STATE, 'queue.json'), JSON.stringify({
     { id: 9, artist: 'Lone', title: 'White Label', queue: 'ready', status: 'no_mp3',
       reasons: ['No MP3 of this album to replace; every FLAC file decodes cleanly'],
       allowed: ['keep_flac', 'bin_album', 'refetch', 'watch'], watch: false,
-      flac: { tracks: [t('A', 60)], seconds: 60 }, mp3: null, pairs: [], cover: false, _files: { flac: [], mp3: [] } },
+      flac: { tracks: [{ ...t('A', 60), cutoff: 19200, edge: 0.12, short: false }], seconds: 60 }, mp3: null, pairs: [], cover: false, _files: { flac: [], mp3: [] } },
     { id: 800000001, artist: 'Old', title: 'Library Rip', queue: 'health', reasons: ['2 FLAC file(s) with damaged audio'], allowed: ['bin_album', 'dismiss'],
       health: true, flac: { tracks: [{ ...t('A', 60), damaged: true, decoded_s: 60, bad_at: [45, 52] }, { ...t('B', 60), damaged: true, decoded_s: 20, bad_at: [20] }], seconds: 120 },
       mp3: null, pairs: [], cover: false, _files: { flac: [], mp3: [] } },
@@ -194,7 +195,9 @@ try {
   await page.locator('input[data-approve="3"]').uncheck();
   check((await page.locator('#applystaged').textContent()) === 'Approve 1', 'unticking leaves it out');
   await page.click('#applystaged');
-  check((await page.locator('#dbody').textContent()).startsWith('Get a better FLAC: 1'), 'approving confirms what will happen');
+  check((await page.locator('#dlist h4').allTextContents()).join('|') === 'Get a better FLAC · 1'
+    && (await page.locator('#dlist .dname').allTextContents()).join('|') === 'Other — Fine'
+    && (await page.locator('#dlist .dwhy').first().textContent()) === 'Every track matches', 'approving lists each album under its decision, with its reason');
   await page.click('#dok');
   await page.waitForTimeout(1500);
   check(calls().some((c) => c.endsWith('apply-staged 2:refetch')), 'only the ticked decision runs');
@@ -406,8 +409,8 @@ try {
   await page.waitForSelector('.spec img');
   await page.waitForFunction(() => [...document.querySelectorAll('.spec img')].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 30000 }).catch(() => {});
   check(await page.evaluate(() => [...document.querySelectorAll('.spec img')].map((i) => i.naturalWidth > 0)).then((v) => v.length === 2 && v.every(Boolean)), 'both versions get a spectrogram');
-  check(await page.locator('#decidebar:not([hidden]) [data-decide]').count() > 0 && await page.locator('.decisions [data-decide]').count() === 0,
-    'the decisions move to the bottom bar while the spectrograms are open');
+  check(await page.locator('#decidebar:not([hidden]) [data-decide]').count() > 0 && await page.locator('#view [data-decide]').count() === 0,
+    'the decisions sit in the bottom bar while the spectrograms are open');
   check((await page.locator('.smark.cut b').allTextContents()).some((t) => t.includes('16.0 kHz')), 'each spectrogram marks where its sound stops');
   // MP3 stops at 16 kHz, the FLAC reaches the 22.05 kHz top
   const heights = await page.evaluate(() => [...document.querySelectorAll('.smark.cut')]
@@ -416,7 +419,7 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   check(await page.locator('.spec').count() === 0 && await page.locator('[data-decide]').count() > 0, 'Esc leaves spectrograms');
-  check(await page.locator('#decidebar').isHidden(), 'and the bottom bar goes with them');
+  check(await page.locator('#decidebar:not([hidden]) [data-decide]').count() > 0, 'and the decisions stay in the bottom bar');
 
   await page.goto(BASE + '/app#/album/800000001');
   await page.waitForSelector('.badge.bad');
@@ -426,12 +429,27 @@ try {
   await page.goto(BASE + '/app#/album/3');
   await page.waitForSelector('.tmeta');
   check(await page.locator('.tmeta .low').count() === 1, 'a FLAC track stopping short is marked');
+  check(await page.locator('.spec').count() > 0 && (await page.locator('#tcancel').textContent()).includes('Hide spectrograms'),
+    'a suspect album opens on its spectrograms');
+  check(await page.evaluate(() => !!(document.querySelector('.tracks').compareDocumentPosition(document.querySelector('.source')) & Node.DOCUMENT_POSITION_FOLLOWING)),
+    'who sent it comes after the evidence');
   check((await page.locator('.source').textContent()).includes('faker99') && (await page.locator('.source .bad').textContent()) === '2 suspect or damaged', 'the source user and their record show');
   await page.click('#block');
   check((await page.locator('#dtitle').textContent()) === 'Block faker99?', 'Block asks first');
   await page.click('#dok');
   await page.waitForTimeout(1500);
   check(calls().some((c) => c.endsWith('block-user 3')), 'and blocks by album id');
+
+  console.log('how a FLAC track ends');
+  await page.goto(BASE + '/app#/album/3'); await page.waitForSelector('.tracks');
+  check((await page.locator('.tmeta .low').textContent()) === 'sharp cut at 16.0 kHz', 'a sharp cut below the line says so, in red');
+  await page.goto(BASE + '/app#/album/9'); await page.waitForSelector('.tracks');
+  check((await page.locator('.tmeta').textContent()).includes('fades out by 19.2 kHz') && await page.locator('.tmeta .low').count() === 0,
+    'a gentle fade below the line says so, and is not red');
+  await page.click('#tspectra'); await page.waitForSelector('.smark.cut');
+  check((await page.locator('.smark.rule i').textContent()) === "20.5 kHz, Sift's line" && (await page.locator('.smark.cut b').textContent()) === 'Fades out by 19.2 kHz',
+    "the spectrogram draws Sift's line and names the fade");
+  await page.keyboard.press('Escape');
 
   console.log('diagnosis and next album');
   await page.goto(BASE + '/app#/album/1');
@@ -475,7 +493,7 @@ try {
   page.off('request', spy);
   await page.goto(BASE + '/app#/album/9');
   await page.waitForSelector('[data-decide="keep_flac"]');
-  check((await page.locator('.decisions button').allTextContents()).join('|') === 'Keep FLAC|Get a better FLAC|Put in the bin',
+  check((await page.locator('#decidebar button').allTextContents()).join('|') === 'Keep FLAC|Get a better FLAC|Put in the bin',
     'Put in the bin is offered, so an album that is not a good match can go');
   await page.click('[data-decide="bin_album"]');
   await page.waitForTimeout(400);
@@ -486,11 +504,25 @@ try {
     'binning it waits in Staged like any other decision');
   await page.click('[data-unstage="9"]');                 // leave the queue as it was
   await page.waitForTimeout(300);
+  // Keep FLAC with nothing to replace adds an album: Approve says so beside it
+  await page.goto(BASE + '/app#/album/9');
+  await page.waitForSelector('[data-decide="keep_flac"]');
+  await page.click('[data-decide="keep_flac"]');
+  await page.click('#dok');
+  await page.waitForTimeout(400);
+  await page.evaluate(() => { location.hash = '#/'; });
+  await page.click('[data-tab="staged"]');
+  await page.click('#applystaged');
+  check((await page.locator('#dlist li:has-text("Lone — White Label") .badge.warn').textContent()) === "No MP3: adds an album you didn't have",
+    'Approve flags a Keep FLAC that adds an album you never had');
+  await page.click('#dcancel');
+  await page.click('[data-unstage="9"]');
+  await page.waitForTimeout(300);
 
   console.log('library health');
   await page.goto(BASE + '/app#/album/800000001');
   await page.waitForSelector('[data-decide="dismiss"]');
-  check((await page.locator('.decisions button').allTextContents()).join('|') === 'Put in the bin|Looks fine', 'a Library health album offers Put in the bin or Looks fine');
+  check((await page.locator('#decidebar button').allTextContents()).join('|') === 'Put in the bin|Looks fine', 'a Library health album offers Put in the bin or Looks fine');
   await page.click('[data-decide="dismiss"]');
   await page.click('#dok');
   await page.waitForTimeout(1500);

@@ -142,7 +142,7 @@
       "warn": {
         "role": "tertiary",
         "displayName": "Warn",
-        "canonical": "#925c08",
+        "canonical": "#736a00",
         "tonalRamp": [
           "oklch(15% 0.059 69)",
           "oklch(27% 0.106 69)",
@@ -187,7 +187,7 @@
       "warn-dark": {
         "role": "tertiary",
         "displayName": "Warn (dark)",
-        "canonical": "#f0b252",
+        "canonical": "#e8d84a",
         "tonalRamp": [
           "oklch(15% 0.058 76)",
           "oklch(27% 0.104 76)",

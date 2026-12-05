@@ -528,7 +528,7 @@ async function handle(req, res) {
     }));
     const art = await artworkList();
     return json(res, 200, {
-      built: q.built, checked: q.checked, previous_check: q.previous_check, items, downloads, downloads_checked: d.checked,
+      built: q.built, checked: q.checked, previous_check: q.previous_check, suspect_hz: q.suspect_hz, items, downloads, downloads_checked: d.checked,
       artwork: art.items, artwork_checked: art.checked, artwork_job: artwork.jobView(),
       bin: b.entries.map((e) => ({ id: e.id, at: e.at, decision: e.decision, label: e.label, bytes: e.bytes || 0 }))
         .reverse(),
