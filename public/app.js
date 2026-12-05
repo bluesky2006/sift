@@ -180,13 +180,22 @@ const queueOf = (i) => (stagedOf(i.id) ? 'staged' : i.queue);
 const stagedName = (e) => (DECISION_TEXT[e.decision] || [e.decision])[0];
 const stagedText = (e) => stagedName(e) + (e.release ? ` · ${e.release}` : '');
 
-function toast(text) {
+// A passing note. With `action` ({ label, run }) it carries one button, and stays a little longer
+function toast(text, action = null) {
   const t = $('toast');
   t.textContent = text;
+  if (action) {
+    const b = document.createElement('button');
+    b.className = 'ghost small';
+    b.textContent = action.label;
+    b.onclick = () => { t.hidden = true; action.run(); };
+    t.append(b);
+  }
   t.hidden = false;
   clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { t.hidden = true; }, 4000);
+  toast.timer = setTimeout(() => { t.hidden = true; }, action ? 7000 : 4000);
 }
+const openBin = { label: 'Open bin', run: () => { location.hash = '#/bin'; } };
 
 // A promise-shaped <dialog>. With `password`, resolves to the password typed.
 // With `choices`, resolves to { choice } holding the index picked.
@@ -309,7 +318,7 @@ async function followJob() {
           download_import: 'Imported. The album is in Arriving until Sift checks it.', download_import_anyway: 'Imported. The album is in Arriving until Sift checks it.',
           download_add: 'Added to Lidarr, unmonitored, and the folder checked against it again.', download_release: 'Release changed, and the folder checked again.',
           download_keep: 'Kept, in the Roon library. Undo is in the bin.', download_bin: 'The download is in the bin.' }[job.kind];
-        if (note) toast(note);
+        if (note) toast(note, /bin/.test(note) && job.kind !== 'empty-bin' ? openBin : null);
       } else if (inline) {
         toast('The check failed. History has the error.');
       } else {
@@ -729,7 +738,13 @@ async function stageDecision(path, body, next) {
   let r;
   try { r = await api(path, body); } catch (e) { toast(e.message); return false; }
   await loadState();
-  toast(`Staged ${r.staged === 1 ? 'a decision' : `${r.staged} decisions`}. Approve in the Staged tab.`);
+  const ids = body.ids || [body.id];
+  // Undo takes the decision back off Staged, and a single album's page comes back with it
+  toast(`Staged ${r.staged === 1 ? 'a decision' : `${r.staged} decisions`}. Approve in the Staged tab.`, { label: 'Undo', run: async () => {
+    try { await api('/api/unstage', { ids }); } catch (e) { toast(e.message); return; }
+    await loadState();
+    if (body.id != null && location.hash !== `#/album/${body.id}`) location.hash = `#/album/${body.id}`; else route();
+  } });
   if (next !== undefined) location.hash = next; else route();
   return true;
 }
@@ -1748,7 +1763,8 @@ function route() {
   if (!state) return;
   const h = location.hash || '#/';
   let m;
-  $('decidebar').hidden = true;        // renderAlbum shows it again in spectrograms
+  $('decidebar').hidden = true;        // renderAlbum shows it again on an album
+  $('status').hidden = h !== '#/';      // the counts belong to the list; elsewhere they only push the page down
   renderSelection();
   if ((m = /^#\/album\/(\d+)$/.exec(h))) return renderAlbum(Number(m[1]), true);
   if ((m = /^#\/download\/(\d+)$/.exec(h))) return renderDownload(Number(m[1]));

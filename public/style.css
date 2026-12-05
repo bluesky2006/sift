@@ -280,6 +280,16 @@ dialog p { margin: 0; color: var(--muted); }
   background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--line);
   box-shadow: var(--shadow-lift); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   z-index: 10; animation: toast .25s ease both; }
+.toast:has(button) { display: flex; align-items: center; gap: 10px; }
+.toast button { flex: none; }
+/* a phone: the decisions in one row, icon over a short label, so the bar never covers half the evidence */
+@media (max-width: 560px) {
+  .decidebar { flex-wrap: nowrap; gap: 6px; padding: 8px; }
+  .decidebar button { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 3px; padding: 7px 4px;
+    font-size: 12px; line-height: 1.2; text-align: center; white-space: normal; }
+  .decidebar button .ic { width: 18px; height: 18px; }
+  .decidebar .sugg { display: block; margin: 0; }
+}
 @keyframes toast { from { opacity: 0; transform: translate(-50%, 8px); } }
 
 @media (max-width: 560px) {

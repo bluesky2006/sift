@@ -267,14 +267,6 @@ try {
   check(calls().some((c) => c.endsWith('unpair 1 2')), 'which forgets it');
   fs.writeFileSync(queueFile, unpaired);
 
-  console.log('status pills');
-  await page.goto(BASE + '/app#/album/1');
-  await page.waitForSelector('.tracks');
-  await page.locator('#status [data-goto]').first().click();
-  await page.waitForSelector('.queue');
-  check(await page.evaluate(() => location.hash) === '#/' && await page.evaluate(() => album) === null,
-    'a status pill leaves the open album properly, so its keys stop acting on it');
-
   console.log('a job the server forgets');
   await page.route('**/api/job', (r) => r.fulfill({ contentType: 'application/json', body: '{"job":null}' }));
   const lostJob = await page.evaluate(() => watchJob());
@@ -450,6 +442,26 @@ try {
   check((await page.locator('.smark.rule i').textContent()) === "20.5 kHz, Sift's line" && (await page.locator('.smark.cut b').textContent()) === 'Fades out by 19.2 kHz',
     "the spectrogram draws Sift's line and names the fade");
   await page.keyboard.press('Escape');
+
+  console.log('phone and undo');
+  await page.goto(BASE + '/app#/album/3'); await page.waitForSelector('#decidebar [data-decide]');
+  check(await page.locator('#status').isHidden(), 'the counts stay on the list, off an album page');
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  check(await page.evaluate(() => new Set([...document.querySelectorAll('#decidebar button')].map((b) => b.getBoundingClientRect().top)).size === 1),
+    'on a phone the decisions fit one row');
+  await page.setViewportSize(size);
+  await page.goto(BASE + '/app#/album/9'); await page.waitForSelector('[data-decide="bin_album"]');
+  await page.click('[data-decide="bin_album"]');
+  await page.waitForSelector('#toast button');
+  check((await page.locator('#toast button').textContent()) === 'Undo', 'staging offers Undo');
+  await page.click('#toast button');
+  await page.waitForFunction(() => location.hash === '#/album/9');
+  await page.waitForTimeout(300);
+  check(!(await page.evaluate(() => fetch('/api/state').then((r) => r.json())).then((s) => (s.staged || []).some((e) => e.id === 9))),
+    'and Undo takes it off Staged and back to the album');
+  await page.goto(BASE + '/app#/'); await page.waitForSelector('.queue');
+  check(await page.locator('#status').isVisible(), 'the counts are back on the list');
 
   console.log('diagnosis and next album');
   await page.goto(BASE + '/app#/album/1');
