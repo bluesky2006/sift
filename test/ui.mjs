@@ -53,7 +53,7 @@ fs.writeFileSync(path.join(STATE, 'queue.json'), JSON.stringify({
       pairs: [{ m: 0, f: 0, sim: 0.99, same: true }], cover: false,
       _files: { flac: [path.join(MEDIA, 'a.flac')], mp3: [path.join(MEDIA, 'a.mp3')] } },
     { id: 3, artist: 'Faker', title: 'Transcode', queue: 'suspect', reasons: ['Possibly a converted MP3: 1 of 1 FLAC tracks stop around 16.0 kHz'],
-      allowed: ['keep_flac', 'keep_mp3', 'refetch', 'watch'], watch: false, suspect: { low: 1, of: 1, hz: 16000, mp3_hz: 16000 },
+      allowed: ['keep_flac', 'keep_mp3', 'refetch', 'bin_album', 'watch'], watch: false, suspect: { low: 1, of: 1, hz: 16000, mp3_hz: 16000 },
       source: { user: 'faker99', albums: 2, bad: 2, blocked: false },
       flac: { tracks: [{ ...t('A', 60), cutoff: 16000, edge: 0.4, short: true }], seconds: 60 }, mp3: { tracks: [t('A', 60)], seconds: 60 },
       pairs: [{ m: 0, f: 0, sim: 0.99, same: true }], cover: false, _files: { flac: [], mp3: [] } },
@@ -198,13 +198,14 @@ try {
   check((await page.locator('#dlist h4').allTextContents()).join('|') === 'Get a better FLAC · 1'
     && (await page.locator('#dlist .dname').allTextContents()).join('|') === 'Other — Fine'
     && (await page.locator('#dlist .dwhy').first().textContent()) === 'Every track matches', 'approving lists each album under its decision, with its reason');
+  check((await page.locator('#dlist .dwhat').textContent()) === 'The FLAC goes in the bin, and Soularr looks for another copy.', 'and says what each decision does to the files');
   await page.click('#dok');
   await page.waitForTimeout(1500);
   check(calls().some((c) => c.endsWith('apply-staged 2:refetch')), 'only the ticked decision runs');
   await page.click('[data-tab="staged"]').catch(() => {});
   await page.waitForSelector('[data-unstage="3"]');
   await page.click('[data-unstage="3"]');
-  await page.waitForTimeout(300);
+  await page.waitForSelector('[data-tab="staged"]', { state: 'detached', timeout: 3000 }).catch(() => {});
   check(await page.locator('[data-tab="staged"]').count() === 0 && await page.locator('[data-tab="suspect"]').count() === 1,
     'Remove sends an album back to its queue, and the tab goes when empty');
   await page.evaluate(async () => {
@@ -387,9 +388,7 @@ try {
   check(said.includes('FLAC is the 2012 reissue; MP3 is the 1971 original.'), `details say which release is which (${said})`);
   await page.click('#facts summary');
   check(await page.locator('#facts tr.differ').count() === 3, 'differences are highlighted: release, year, label');
-  check((await page.locator('.totals').textContent()).includes('MP3 16/44.1 · 1 trk · 1:00 · got 12 Jan 2019')
-    && (await page.locator('.totals').textContent()).includes('FLAC 16/44.1 · 1 trk · 1:00')
-    && (await page.locator('.arrived .adate').textContent()) === '17 Sep' && (await page.locator('.arrived .fig').textContent()) === '2026',
+  check((await page.locator('.totals').textContent()) === 'MP3 16/44.1FLAC 16/44.11 trk · 1:00got 12 Jan 201917 Sep 2026',
     'the pass says what each side is, and when each arrived');
   check((await page.locator('#facts').textContent()).includes('17 Sep 2026, 08:11'), 'release details give the full date and time');
   check((await page.locator('#facts').textContent()).includes('R2 1234'), 'catalogue number from the tags');
@@ -430,11 +429,13 @@ try {
   await page.waitForSelector('.tmeta');
   check(await page.locator('.tmeta .low').count() === 1, 'a FLAC track stopping short is marked');
   check(await page.locator('.spec').count() === 0 && await page.locator('.cutbar').count() > 0 && await page.locator('#tspectra').count() === 1
-    && (await page.locator('.pass .headline').textContent()) === '1 of 1 cut sharp below 20.5 kHz',
+    && (await page.locator('.pass .headline').textContent()) === '1 of 1 track cut sharp at 16.0 kHz, level with the MP3'
+    && (await page.locator('.seg.alert', { hasText: 'Cut' }).textContent()).includes('1 of 1 sharp')
+    && !(await page.locator('.pass .reasons').count()),
     'a suspect album opens on its board of cut-offs, with the count in the verdict and spectrograms a tap away');
-  check(await page.evaluate(() => !!(document.querySelector('.tracks').compareDocumentPosition(document.querySelector('.source')) & Node.DOCUMENT_POSITION_FOLLOWING)),
+  check(await page.evaluate(() => !!(document.querySelector('.tracks').compareDocumentPosition(document.querySelector('p.source')) & Node.DOCUMENT_POSITION_FOLLOWING)),
     'who sent it comes after the evidence');
-  check((await page.locator('.source').textContent()).includes('faker99') && (await page.locator('.source .bad').textContent()) === '2 suspect or damaged', 'the source user and their record show');
+  check((await page.locator('p.source').textContent()).includes('faker99') && (await page.locator('p.source .bad').textContent()) === '2 suspect or damaged', 'the source user and their record show');
   await page.click('#block');
   check((await page.locator('#dtitle').textContent()) === 'Block faker99?', 'Block asks first');
   await page.click('#dok');
@@ -457,13 +458,19 @@ try {
   check(await page.locator('#status').isHidden(), 'the counts stay on the list, off an album page');
   const size = page.viewportSize();
   await page.setViewportSize({ width: 390, height: 844 });
-  check(await page.evaluate(() => new Set([...document.querySelectorAll('#decidebar button')].map((b) => b.getBoundingClientRect().top)).size === 1),
-    'on a phone the decisions fit one row');
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('#decidebar button')].filter((b) => b.offsetParent)
+    .map((b) => ({ t: b.textContent.trim(), top: Math.round(b.getBoundingClientRect().top), fits: b.scrollWidth <= b.clientWidth })));
+  const row = await shown();
+  check(new Set(row.map((b) => b.top)).size === 1 && row.every((b) => b.fits) && row.map((b) => b.t).join('|') === 'Keep FLAC|Keep MP3|Get a better FLAC|More',
+    'on a phone four decisions fit one row, unclipped: Put in the bin waits behind More');
+  await page.click('#decidemore');
+  check((await shown()).some((b) => b.t === 'Put in the bin'), 'and More shows it');
   await page.setViewportSize(size);
   await page.goto(BASE + '/app#/album/9'); await page.waitForSelector('[data-decide="bin_album"]');
   await page.click('[data-decide="bin_album"]');
   await page.waitForSelector('#toast button');
-  check((await page.locator('#toast button').textContent()) === 'Undo', 'staging offers Undo');
+  check((await page.locator('#toast button').textContent()) === 'Undo'
+    && (await page.locator('#toast').textContent()).startsWith('Staged Put in the bin: the album goes in the bin, and nothing replaces it'), 'staging says what will happen, and offers Undo');
   await page.click('#toast button');
   await page.waitForFunction(() => location.hash === '#/album/9');
   await page.waitForTimeout(300);

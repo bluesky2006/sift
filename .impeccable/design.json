@@ -500,8 +500,8 @@
     "northStar": "The Pass and the Board",
     "overview": "**Creative North Star: \"The Pass and the Board\"**\n\nEvery album is a boarding pass from the copy Simon already has to the copy he might keep, and every queue is a departures board ranked by arrival. The pass is printed matter: a white panel on a light grey ground, segments split by dashed perforations, round ticket notches where the tear line meets the edge, small uppercase mono captions over plain figures. The board is ruled: an ink header band, hairline rows, fixed columns, mono numbers that line up.\n\nThe system is flat and literal. Depth comes from the ground/panel contrast and hairlines, never from shadow, glow, blur or gradient. One alert colour carries everything that needs attention (a sharp cut, a new row, a verdict that says listen first); the two formats have their own fixed colours, FLAC teal and MP3 slate. Everything else is ink, grey and white. Dark mode is the night board: ink ground, slate panels, the same alert, brighter.\n\nDensity is a working tool's: 15px body, 4 to 14px rhythm, a full-width decision bar fixed to the bottom on every screen size.",
     "keyCharacteristics": [
-      "The pass header: album, then FROM → TO, GATE, ARRIVED segments behind dashed perforations, then a tinted VERDICT.",
-      "The track board: fixed columns (no. | track and length | ends at, with a cut bar against Sift's line | LUFS).",
+      "The pass header: album with a short line of formats, size and arrival dates, then the evidence as segments behind dashed perforations (MATCH, CUT, SOURCE), then a tinted VERDICT led by the measurement.",
+      "The track board: fixed columns (no. | track and length | ends at, with a cut bar of what is missing against Sift's line | LUFS).",
       "Ruled boards with an ink header band; a new row stays lit in the alert colour until seen.",
       "Mono only for labels and figures; Public Sans for everything that is read.",
       "Flat: hairlines and tonal ground, no gradients, glow, blur or floating cards."

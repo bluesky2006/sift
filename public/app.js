@@ -180,6 +180,13 @@ const stagedOf = (id) => (state.staged || []).find((e) => e.id === id);
 // a staged album leaves its queue for the Staged tab until it is approved or unstaged
 const queueOf = (i) => (stagedOf(i.id) ? 'staged' : i.queue);
 const stagedName = (e) => (DECISION_TEXT[e.decision] || [e.decision])[0];
+// what a staged decision will do to the files once approved, said where it is made and approved
+const CONSEQUENCE = {
+  keep_flac: 'the FLAC moves into the Roon library, and any MP3 it replaces goes in the bin',
+  keep_mp3: "the FLAC goes in the bin, and Soularr won't fetch it again",
+  refetch: 'the FLAC goes in the bin, and Soularr looks for another copy',
+  bin_album: 'the album goes in the bin, and nothing replaces it',
+};
 const stagedText = (e) => stagedName(e) + (e.release ? ` · ${e.release}` : '');
 
 // A passing note. With `action` ({ label, run }) it carries one button, and stays a little longer
@@ -678,7 +685,8 @@ function approveList(go) {
       + `<span class="dwhy">${esc((i.diagnosis && i.diagnosis.text) || (i.reasons || [])[0] || '')}</span>`
       + `${e.release ? `<span class="dwhy">Release: ${esc(e.release)}</span>` : ''}${flags ? `<span class="badges">${flags}</span>` : ''}</li>` });
   }
-  return [...groups].map(([d, rows]) => `<section><h4>${esc(stagedName({ decision: d }))} · ${rows.length}</h4><ul>`
+  return [...groups].map(([d, rows]) => `<section><h4>${esc(stagedName({ decision: d }))} · ${rows.length}</h4>`
+    + `${CONSEQUENCE[d] ? `<p class="dwhat">${esc(CONSEQUENCE[d][0].toUpperCase() + CONSEQUENCE[d].slice(1))}.</p>` : ''}<ul>`
     + rows.sort((x, y) => y.adds - x.adds).map((r) => r.html).join('') + '</ul></section>').join('');
 }
 
@@ -740,7 +748,9 @@ async function stageDecision(path, body, next) {
   await loadState();
   const ids = body.ids || [body.id];
   // Undo takes the decision back off Staged, and a single album's page comes back with it
-  toast(`Staged ${r.staged === 1 ? 'a decision' : `${r.staged} decisions`}. Approve in the Staged tab.`, { label: 'Undo', run: async () => {
+  const d = body.decision || 'keep_flac';            // Stage all (approve-ready) is always Keep FLAC
+  const what = CONSEQUENCE[d];
+  toast(`Staged ${stagedName({ decision: d })}${r.staged === 1 ? '' : ` for ${r.staged} albums`}${what ? `: ${what}, once you approve it in Staged` : ''}.`, { label: 'Undo', run: async () => {
     try { await api('/api/unstage', { ids }); } catch (e) { toast(e.message); return; }
     await loadState();
     if (body.id != null && location.hash !== `#/album/${body.id}`) location.hash = `#/album/${body.id}`; else route();
@@ -902,9 +912,9 @@ function cell(a, side, idx, rowIdx) {
   const damaged = t.damaged ? `<span class="badge bad">damaged${damageWhere(t)}</span>` : '';
   return `<div class="cell"><button class="play" data-side="${side}" data-idx="${idx}" data-row="${rowIdx}" aria-label="Play the ${side === 'flac' ? 'FLAC' : 'MP3'} of ${esc(t.title || t.name)}">${ic('play')}</button>
     <span class="ttext"><span class="ttitle">${trackNo(a[side].tracks, t)}${esc(t.title || t.name)}</span>
-    <span class="tmeta">${clock(t.secs)} · ${esc(t.fmt)}${t.cutoff
+    <span class="tmeta">${clock(t.secs)}<span class="tm-fmt"> · ${esc(t.fmt)}</span>${t.cutoff
       ? ` · <span class="${side === 'flac' && t.short ? 'low' : ''}" title="Highest frequency with sound">${side === 'flac' ? cutWords(t) : `to ${khz(t.cutoff)}`}</span>` : ''}${t.lufs != null
-      ? ` · <span title="Integrated loudness">${t.lufs.toFixed(1)} LUFS</span>` : ''}</span>${damaged}${(a.dupe || showPaths) && a.paths && a.paths[side][idx]
+      ? `<span class="tm-lufs"> · <span title="Integrated loudness">${t.lufs.toFixed(1)} LUFS</span></span>` : ''}</span>${damaged}${(a.dupe || showPaths) && a.paths && a.paths[side][idx]
       ? `<span class="tpath">${esc(a.paths[side][idx])}</span>` : ''}${t.cutoff ? cutBar(t, side) : ''}</span></div>`;
 }
 
@@ -1006,21 +1016,22 @@ const placeMarks = () => {
   view.querySelectorAll('[data-left]').forEach((m) => { m.style.left = m.dataset.left; });
 };
 
-// A track's cut-off as a short bar on a 16 to 22 kHz scale, crossed by Sift's line: a sharp
-// cut ends square in the alert colour, a fade tapers off, so the album's shape reads at a glance
+// What a track is missing: on a 12 to 22 kHz scale crossed by Sift's line, the band from where its
+// sound stops to the top. A sharp cut's band is solid alert, a fade's is hatched, a full track's
+// is nearly nothing, so the lowest cut is the biggest mark on the board
 function cutBar(t, side) {
-  const lo = 16000, at = (hz) => `${Math.max(2, Math.min(100, (hz - lo) / (SPECTRUM_TOP - lo) * 100)).toFixed(1)}%`;
-  const kind = side === 'flac' && t.short ? 'sharp' : side === 'flac' && state.suspect_hz && t.cutoff < state.suspect_hz ? 'fade' : side;
-  return `<span class="cutbar ${kind}" aria-hidden="true"><i class="fill" data-w="${at(t.cutoff)}"></i>`
+  const lo = 12000, at = (hz) => `${Math.max(0, Math.min(100, (hz - lo) / (SPECTRUM_TOP - lo) * 100)).toFixed(1)}%`;
+  const kind = side === 'mp3' ? 'mp3' : t.short ? 'sharp' : state.suspect_hz && t.cutoff < state.suspect_hz ? 'fade' : 'full';
+  return `<span class="cutbar ${kind}" aria-hidden="true"><i class="miss" data-left="${at(t.cutoff)}"></i>`
     + `${state.suspect_hz ? `<i class="rule" data-left="${at(state.suspect_hz)}"></i>` : ''}</span>`;
 }
 
 // The page header as a pass: the album, then labelled segments (where it comes from and goes
 // to, which queue it waits at), then the verdict, tinted when the album needs a careful look
-function passHead({ cover, title, artist, segs, gate, verdict = '', alert = false, advice = '' }) {
+function passHead({ cover, title, artist, totals = '', segs, gate = '', verdict = '', alert = false, advice = '' }) {
   return `<section class="pass" aria-label="${esc(title)}">
-    <div class="pass-head">${cover}<div class="pass-name"><h2>${esc(title)}</h2><p class="artist">${esc(artist)}</p></div></div>
-    <div class="pass-segs">${segs.replace('</div><div class="seg arrived">', `</div><div class="seg gate"><span class="lbl">Gate</span><b class="qname">${esc(gate)}</b></div><div class="seg arrived">`)}${segs.includes('seg arrived') ? '' : `<div class="seg gate"><span class="lbl">Gate</span><b class="qname">${esc(gate)}</b></div>`}</div>
+    <div class="pass-head">${cover}<div class="pass-name"><h2>${esc(title)}</h2><p class="artist">${esc(artist)}</p>${totals}</div></div>
+    <div class="pass-segs">${segs}${gate ? `<div class="seg gate"><span class="lbl">Gate</span><b class="qname">${esc(gate)}</b></div>` : ''}</div>
     ${verdict ? `<div class="pass-verdict${alert ? ' alert' : ''}"><p class="vhead"><span class="lbl">Verdict</span>${advice ? `<span class="advice">${esc(advice)}</span>` : ''}</p>${verdict}</div>` : ''}
   </section>`;
 }
@@ -1146,26 +1157,46 @@ async function renderAlbum(id, keepMode = false) {
   const step = (to, id, label) => (to ? `<a class="button ghost small" id="${id}" href="#/album/${to.id}">${label}</a>`
     : `<button class="ghost small" id="${id}" disabled>${label}</button>`);
   const pager = near.at >= 0 && near.of > 1 ? `<span class="pager">${step(near.prev, 'earlier', `${ic('previous')}Previous`)}
-    <span class="muted">${near.at + 1} of ${near.of}</span>${step(near.next, 'later', `Next album${ic('next')}`)}</span>` : '';
+    <span class="muted"><span class="gate">${esc(qname)}</span> · ${near.at + 1} of ${near.of}</span>${step(near.next, 'later', `Next album${ic('next')}`)}</span>`
+    : `<span class="muted gate">${esc(qname)}</span>`;
   const watch = a.allowed.includes('watch')
     ? `<label class="switch"><input type="checkbox" role="switch" id="watch" ${a.watch ? 'checked' : ''}><span>Watch for a better copy</span></label>` : '';
   const got = (side) => { const d = day(((a[side] || {}).details || {}).imported); return d ? ` · got ${d}` : ''; };
   const trk = (side) => `${shortFmt((a[side].tracks[0] || {}).fmt)} · ${a[side].tracks.length} trk · ${clock(a[side].seconds)}`;
-  const from = `<div class="end"><span class="lbl">From</span><b class="code ${a.mp3 ? 'mp3' : 'none'}">${a.mp3 ? 'MP3' : a.health ? 'In the library' : a.refetched ? 'Refetched' : 'No MP3'}</b></div>`;
-  const arrived = day(((a.flac || {}).details || {}).imported);
-  const route = `<div class="seg route totals"><div class="codes">${from}${ic('next')}<div class="end"><span class="lbl">To</span><b class="code flac">FLAC</b></div></div>`
-    + `${a.mp3 ? `<span class="fig">MP3 ${esc(trk('mp3'))}${esc(got('mp3'))}</span><span class="fig">FLAC ${esc(trk('flac'))}</span>` : `<span class="fig">${esc(trk('flac'))}</span>`}</div>`
-    + (arrived ? `<div class="seg arrived"><span class="lbl">Arrived</span><b class="adate">${esc(arrived.replace(/ \d{4}$/, ''))}</b><span class="fig">${esc((/\d{4}$/.exec(arrived) || [''])[0])}</span></div>` : '');
+  // the two copies on one line under the title: what each is and when it arrived
+  // short lines: the formats, then the size (one figure when both copies agree), then when each arrived
+  const fmtOf = (side) => shortFmt((a[side].tracks[0] || {}).fmt);
+  const size = (side) => `${a[side].tracks.length} trk · ${clock(a[side].seconds)}`;
+  const when = (side) => day(((a[side] || {}).details || {}).imported);
+  const arrow = ic('next');
+  const totals = `<div class="totals"><span>${a.mp3 ? `MP3 ${esc(fmtOf('mp3'))}` : esc(a.health ? 'In the FLAC library' : a.refetched ? 'Refetched' : 'No MP3')}${arrow}FLAC ${esc(fmtOf('flac'))}</span>`
+    + `<span>${a.mp3 && size('mp3') !== size('flac') ? `${esc(size('mp3'))}${arrow}` : ''}${esc(size('flac'))}</span>`
+    + `${when('flac') ? `<span>got ${a.mp3 && when('mp3') ? `${esc(when('mp3'))}${arrow}` : ''}${esc(when('flac'))}</span>` : ''}</div>`;
+  // the pass's segments are the evidence: how many tracks match, where the sound stops, who sent it
+  const fl = a.flac.tracks, cuts = fl.map((t) => t.cutoff).filter(Boolean).sort((x, y) => x - y);
+  const sharp = fl.filter((t) => t.short).length;
+  const cutAt = sharp ? (a.suspect && a.suspect.hz) || fl.filter((t) => t.short).map((t) => t.cutoff).sort((x, y) => x - y)[0] : cuts[Math.floor(cuts.length / 2)];
+  const matched = (a.pairs || []).filter((p) => p.same && p.m != null && p.f != null).length;
+  const seg = (label, code, fig, cls = '') => `<div class="seg ${cls}"><span class="lbl">${label}</span><b class="code">${code}</b><span class="fig">${fig}</span></div>`;
+  const segs = seg('Match', a.mp3 ? `${matched}/${a.mp3.tracks.length}` : '–', a.mp3 ? 'tracks match the MP3' : 'no MP3 to match', a.mp3 && matched < a.mp3.tracks.length ? 'alert' : '')
+    + seg('Cut', cutAt ? esc(khz(cutAt)) : '–', sharp ? `${sharp} of ${fl.length} sharp` : 'no sharp cuts', sharp ? 'alert' : '')
+    + (a.source ? seg('Source', esc(a.source.user), a.source.bad ? `${a.source.bad} suspect or damaged` : `${a.source.albums} album${a.source.albums === 1 ? '' : 's'} here`,
+      `source${a.source.bad ? ' alert' : ''}`) : '');
   // the tools sit above the tracks while a mode is open, or when pairing by hand is the advice
   const toolsAbove = mode !== 'view' || !!(diag && diag.suggest === 'pair');
   const advice = diag && a.allowed.includes(diag.suggest) ? `Suggested: ${texts[diag.suggest][0]}` : a.suspect || a.no_mp3 ? 'Listen first, then decide' : '';
-  const headline = a.suspect && a.suspect.low ? `<p class="headline"><span class="num">${a.suspect.low}</span> of <span class="num">${a.suspect.of}</span> cut sharp below ${state.suspect_hz
-    ? `<span class="num">${(state.suspect_hz / 1000).toFixed(1)}</span> kHz` : "Sift's line"}</p>` : '';
+  // the verdict leads with the measurement, and says when it sits level with the MP3
+  const sus = a.suspect;
+  const level = sus && sus.mp3_hz && Math.abs(sus.hz - sus.mp3_hz) < 400;
+  const headline = sus && sus.low ? `<p class="headline"><span class="num">${sus.low}</span> of <span class="num">${sus.of}</span> track${sus.of === 1 ? '' : 's'} cut sharp at `
+    + `<span class="num">${(sus.hz / 1000).toFixed(1)}</span> kHz${level ? ', level with the MP3' : ''}</p>` : '';
+  // the reason that only restates the headline goes, so the verdict says each thing once
+  const reasons = headline ? a.reasons.filter((r) => !/^Possibly a converted MP3/.test(r)) : a.reasons;
 
   view.innerHTML = `<div class="albumnav">${pager}</div>
     ${passHead({ cover: a.cover ? `<img class="cover" src="/api/cover/${a.id}${artStamp}" alt="">` : '<span class="cover none"></span>',
-      title: a.title, artist: a.artist, segs: route, gate: qname, alert: ATTENTION.has(a.queue),
-      advice, verdict: `${headline}${diag ? `<p class="diag">${esc(diag.text)}</p>` : ''}<ul class="reasons">${a.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` })}
+      title: a.title, artist: a.artist, totals, segs, alert: ATTENTION.has(a.queue),
+      advice, verdict: `${headline}${diag ? `<p class="diag">${esc(diag.text)}</p>` : ''}${reasons.length ? `<ul class="reasons">${reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}` })}
     ${stagedOf(a.id) ? `<p class="stagednote">Staged: <b>${esc(stagedText(stagedOf(a.id)))}</b>. Nothing has moved yet. <button class="ghost small" id="unstage">${ic('x')}Remove</button></p>` : ''}
     ${mode === 'view' || mode === 'spectra' ? `<div class="boardhead"><h3>Where the sound stops</h3>${mode === 'view' && a.flac && a.flac.tracks.length
       ? `<button id="tspectra">${ic('wave')}Spectrograms</button>` : ''}${state.suspect_hz ? `<p class="legend"><span class="key sharp"></span>Sharp cut
@@ -1182,8 +1213,13 @@ async function renderAlbum(id, keepMode = false) {
   // the decisions wait at the bottom, in reach, while you look at the evidence above them
   const barOn = mode === 'view' || mode === 'spectra';
   const bar = $('decidebar');
-  bar.innerHTML = barOn ? buttons.join('') : '';
+  // a phone has room for three: past three, Put in the bin and Looks fine wait behind More
+  const spill = buttons.length > 3;
+  bar.innerHTML = barOn ? buttons.map((b) => (spill && /data-decide="(bin_album|dismiss)"/.test(b) ? b.replace('<button class="', '<button class="extra ') : b)).join('')
+    + (spill ? '<button class="more" id="decidemore" aria-expanded="false">More</button>' : '') : '';
   bar.hidden = !barOn || !buttons.length;
+  bar.classList.remove('open');
+  if ($('decidemore')) $('decidemore').onclick = () => { $('decidemore').setAttribute('aria-expanded', String(bar.classList.toggle('open'))); };
   placeMarks();
 
   const facts = $('facts');
@@ -1674,7 +1710,7 @@ function renderBin() {
     <p class="blurb">Nothing here is deleted until you empty the bin. Until then every decision can be undone.</p>
     <div class="retain"><label>Keep entries for <select id="retention">${[0, 7, 14, 30, 60, 90].map((d) =>
       `<option value="${d}" ${d === days ? 'selected' : ''}>${d ? `${d} days` : 'as long as I like'}</option>`).join('')}</select></label>
-      ${old.length ? `<button class="danger small" id="emptyold">${ic('trash')}Empty ${old.length} older than ${days} days (${gb(oldBytes)})</button>`
+      ${old.length ? `<button class="small" id="emptyold">${ic('trash')}Empty ${old.length} older than ${days} days (${gb(oldBytes)})</button>`
     : days ? `<span class="muted">Nothing older than ${days} days.</span>` : ''}</div>
     ${state.bin.length ? `<div class="board">${state.bin.map((e) => `<div class="row binrow">
       <span class="rtext"><span class="rtitle">${esc(e.label)}</span>

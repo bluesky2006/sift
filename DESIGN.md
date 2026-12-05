@@ -49,7 +49,7 @@ typography:
     fontFeature: "tnum"
   label:
     fontFamily: "JetBrains Mono, ui-monospace, monospace"
-    fontSize: "10.5px"
+    fontSize: "11px"
     fontWeight: 500
     lineHeight: 1.4
     letterSpacing: "0.08em"
@@ -129,8 +129,8 @@ The system is flat and literal. Depth comes from the ground/panel contrast and h
 Density is a working tool's: 15px body, 4 to 14px rhythm, a full-width decision bar fixed to the bottom on every screen size.
 
 **Key Characteristics:**
-- The pass header: album, then FROM → TO, GATE, ARRIVED segments behind dashed perforations, then a tinted VERDICT.
-- The track board: fixed columns (no. | track and length | ends at, with a cut bar against Sift's line | LUFS).
+- The pass header: album with a short line of formats, size and arrival dates, then the evidence as segments behind dashed perforations (MATCH, CUT, SOURCE), then a tinted VERDICT led by the measurement.
+- The track board: fixed columns (no. | track and length | ends at, with a cut bar of what is missing against Sift's line | LUFS).
 - Ruled boards with an ink header band; a new row stays lit in the alert colour until seen.
 - Mono only for labels and figures; Public Sans for everything that is read.
 - Flat: hairlines and tonal ground, no gradients, glow, blur or floating cards.
@@ -143,12 +143,12 @@ Ink on grey and white, one alert, two format colours.
 - **Ink** (ink / night-ink): the "accent" of this world. Text, outlined button borders, the filled primary button, the selected tab, the board's header band, Sift's dashed line on the cut bar, focus rings. In dark mode it inverts to near-white and fills read as light-on-dark.
 
 ### Secondary
-- **Departure Alert** (alert / night-alert): bars and marks only. The sharp-cut bar fill, the legend key, a lit row's border and 6% tint, the verdict segment's 7% tint, the selection highlight. Never used for text.
+- **Departure Alert** (alert / night-alert): bars and marks only. The missing band of a sharp cut, the legend key, a lit row's border and 6% tint, the verdict segment's 7% tint, the selection highlight. Never used for text.
 - **Alert Text** (alert-text / night-alert-text): the alert as text and as a fill behind white text. Verdict headline and label, sharp-cut figures, "low" readings, the danger button, NEW badges, the fresh status pill. `--warn` is the same value; there is no separate yellow.
 
 ### Tertiary
-- **FLAC Teal** (flac-teal / night-flac-teal): the FLAC side everywhere. TO FLAC on the pass, FLAC badges and side tags, a gentle-fade cut bar (tapered end) and its legend key, "fade" figures.
-- **MP3 Slate** (mp3-slate / night-mp3-slate): the MP3 side. FROM MP3, MP3 badges and side tags, MP3 cut bars.
+- **FLAC Teal** (flac-teal / night-flac-teal): the FLAC side everywhere: FLAC badges and side tags. Nothing else is teal; a gentle fade is drawn hatched grey, not teal.
+- **MP3 Slate** (mp3-slate / night-mp3-slate): the MP3 side: MP3 badges and side tags.
 - **Matched Green** (good / night-good): a confirmed pair (the match mark between MP3 and FLAC) and the staged note's tint. Rare.
 
 ### Neutral
@@ -175,7 +175,7 @@ Ink on grey and white, one alert, two format colours.
 - **Headline** (700, 22px; 19px on a phone, line-height 1.2, balanced): the album title on the pass.
 - **Title** (700, 19px): a queue's heading on the list; board headings (16px) on the album page.
 - **Body** (400, 15px, 1.45): everything read. Row titles at 650, reasons and blurbs at 13px in Caption Grey. The verdict headline is 17px/650 in Alert Text.
-- **Label** (mono 500, 10.5px, 0.08em, uppercase): segment captions (FROM, TO, GATE, ARRIVED, VERDICT), board header bands, table column heads. Queue tabs use the same voice at 12px, 0.04em.
+- **Label** (mono 500, 11px, 0.08em, uppercase): segment captions (MATCH, CUT, SOURCE, VERDICT), board header bands, table column heads. Queue tabs use the same voice at 12px, 0.04em.
 - **Figure** (mono, 11 to 17px, 500 to 700): every measurement and count. Cut-off kHz (13px/600), LUFS, track lengths (11.5px), format lines, dates on the pass (15px/600), tile totals (22px/600), counts beside headings.
 
 ### Named Rules
@@ -185,7 +185,7 @@ Ink on grey and white, one alert, two format colours.
 
 A single centred column, 900px max, with 12px side padding. The top bar and the bottom bar run the full window width behind it (the bottom bar's content aligns to the same column via a computed gutter). Lists are boards: one panel, rows ruled inside it. The album page reads top to bottom: pager, pass, board heading with its legend, track board, then release details and history below the evidence.
 
-Spacing steps are small and frequent: 4, 6, 8, 10, 12, 14px, with 22px between queues. Breakpoints: at 720px and up the pass turns sideways (album left, segments right, the perforation running down between them, the verdict across the bottom); under 560px the track board narrows, spectrograms stack one per row, and decision buttons drop their hints; under 480px the top bar's links lose their icons to stay on one line. The decision bar is always one row, three buttons, the middle one 1.3 times wider. Small controls carry an invisible hit area so each is about 44px to a finger.
+Spacing steps are small and frequent: 4, 6, 8, 10, 12, 14px, with 22px between queues. Breakpoints: at 720px and up the pass turns sideways (album left, segments right, the perforation running down between them, the verdict across the bottom); under 560px the track board narrows, spectrograms stack one per row, and decision buttons drop their hints; under 480px the top bar's links lose their icons to stay on one line. The decision bar is always one row: on a phone at most three decisions and a More button (Put in the bin and Looks fine open as a second row), long labels wrapping to two lines rather than clipping; wider screens show every decision. Under 560px the two-sided track board keeps only length and where the sound ends in each half. Small controls carry an invisible hit area so each is about 44px to a finger.
 
 ## Elevation & Depth
 
@@ -201,7 +201,7 @@ One shadow exists, for things that genuinely sit above the page: dialogs, the me
 
 ## Shapes
 
-Gently rounded rectangles: panels 10px, controls and inputs 8px, tabs 6px, cover thumbnails 6px, badges 4px, the cut bar 1px. Circles for play and transport buttons. The signature forms are the dashed 1px perforation between pass segments (and between history tiles), the 14px ticket notches punched where a perforation meets the pass edge, and the dashed vertical tick of Sift's line on each cut bar. A gentle fade is drawn as a bar whose end tapers off; a sharp cut ends square.
+Gently rounded rectangles: panels 10px, controls and inputs 8px, tabs 6px, cover thumbnails 6px, badges 4px, the cut bar 1px. Circles for play and transport buttons. The signature forms are the dashed 1px perforation between pass segments (and between history tiles), the 14px ticket notches punched where a perforation meets the pass edge, and the dashed vertical tick of Sift's line on each cut bar. The cut bar draws what a track is missing: grey for the sound it has, then the band from its cut to the top, solid alert for a sharp cut, hatched grey for a gentle fade, almost nothing for a full track, so the lowest cut is the biggest mark.
 
 ## Components
 
@@ -216,13 +216,13 @@ Gently rounded rectangles: panels 10px, controls and inputs 8px, tabs 6px, cover
 Fixed full-width at the bottom, flat Pass White with a hairline top border. One row of ink-outlined text buttons (Keep FLAC, Get a better FLAC, Put in the bin), 48px tall, 600 weight, no icons.
 
 ### The Pass (signature)
-A Pass White panel (10px) with the cover (104px; 80px on a phone) and title, then a row of segments behind a dashed perforation with two ticket notches. Each segment is a mono caption over a value: FROM → TO in format colours with a mono format line, GATE (the queue), ARRIVED (mono date). The VERDICT segment closes the pass, tinted 7% alert when the album needs a careful look, its caption and headline then in Alert Text.
+A Pass White panel (10px) with the cover (104px; 80px on a phone), title, artist and a short mono line of formats (MP3 → FLAC), size and arrival dates; then the evidence as segments behind a dashed perforation with two ticket notches: MATCH (tracks matching the MP3, e.g. 8/8), CUT (where the sound stops, with how many tracks cut sharp), SOURCE (the Soulseek user and their record). A segment carrying bad news turns Alert Text. The queue's name rides in the pager above. The VERDICT segment closes the pass, tinted 7% alert when the album needs a careful look; its headline is the measurement ("6 of 8 tracks cut sharp at 16.0 kHz, level with the MP3") and no reason repeats it.
 
 ### Track Board (signature)
-A ruled panel with a Stub Grey header row of mono column labels. Rows: round play button, mono track number, title over mono length, "ends at" (kind word, kHz figure, and the cut bar on a 16 to 22 kHz scale crossed by Sift's dashed line), LUFS. A legend above names the three marks: sharp cut, gentle fade, Sift's line. With an MP3 present it becomes MP3 | match | FLAC, the match mark green when the pair agrees.
+A ruled panel with a Stub Grey header row of mono column labels. Rows: round play button, mono track number, title over mono length, "ends at" (kind word, kHz figure, and the cut bar of what is missing on a 12 to 22 kHz scale crossed by Sift's dashed line), LUFS. A legend above names the three marks: sharp cut, gentle fade, Sift's line. With an MP3 present it becomes MP3 | match | FLAC, the match mark green when the pair agrees.
 
 ### Boards / Lists
-A Pass White panel with an ink header band (mono labels, count right-aligned) and hairline-ruled rows: 56px cover, title, reason, then badges. A lit row has an inset 1.5px alert border and a 6% alert tint until it has been seen.
+A Pass White panel with an ink header band (mono labels, count right-aligned; in dark mode a tone above the slate panels, #262b31 with #d5d9de labels, so it still reads) and hairline-ruled rows: 56px cover, title, reason, then badges. A lit row has an inset 1.5px alert border and a 6% alert tint until it has been seen.
 
 ### Chips
 - **Badges:** 11px, 4px radius, a 10% tint of their colour with a 28 to 35% border. FLAC and MP3 badges are mono. NEW is a solid Alert Text fill.
