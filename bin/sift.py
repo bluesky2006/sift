@@ -4,7 +4,6 @@
     sift.py check                      classify every FLAC album, write queue.json
     sift.py resolve ID DECISION        keep_flac | keep_mp3 | bin_album | refetch | watch_on | watch_off
     sift.py resolve ID refetch N       re-fetch, looking for the album's Nth release in the list
-    sift.py approve-ready              keep_flac for everything in the Ready queue
     sift.py undo ENTRY                 reverse a decision that is still in the bin
     sift.py empty-bin [DAYS]           delete everything in the bin, or entries older than DAYS - the only delete
     sift.py resolve-many DECISION IDS  keep_flac | keep_mp3 | refetch for ids 1,2,3, one bin entry each
@@ -1029,7 +1028,7 @@ def save_health(updates):
     """Merge this run's results into health.json as it is on disk now, so a "looks fine"
     made while health runs is kept."""
     with Lock():
-        h = fm.load_json(HEALTH, {})
+        h = load_record(HEALTH, {})               # one that won't parse stops here, not wiped
         albums = h.setdefault("albums", {})
         for path, rec in updates.items():
             if rec is None:
@@ -1081,7 +1080,7 @@ def health_items(taken):
 
 def dismiss(item):
     """Library health only: this album is fine as it is, until its files change."""
-    h = fm.load_json(HEALTH, {})
+    h = load_record(HEALTH, {})
     h.setdefault("dismissed", {})[item["_do"]["flac_dir"]] = item["_do"]["sig"]
     save_record(HEALTH, h)
     q = fm.load_json(QUEUE, {})
@@ -1183,7 +1182,8 @@ def check():
     except Exception as e:
         log(f"WARNING: downloads not listed ({e})")
     try:
-        scan_wanted()
+        with Lock():                     # or a Remove made while Lidarr is read is written over
+            scan_wanted()
     except Exception as e:
         log(f"WARNING: Soularr's wanted list not read ({e})")
     try:
@@ -2156,12 +2156,12 @@ def resolve(album_id, decision, release=None):
         refresh_queue({album_id})
 
 
-def resolve_many(decision, ids, only_queue=None):
+def resolve_many(decision, ids):
     """One decision for several albums, each its own bin entry so each undoes on its own.
     An album that fails is rolled back and skipped; the rest go ahead."""
     with Lock():
         items = [i for i in fm.load_json(QUEUE, {}).get("items", [])
-                 if (only_queue is None and i["id"] in ids) or i["queue"] == only_queue]
+                 if i["id"] in ids]
         done = set()
         for i in items:
             try:
@@ -2224,14 +2224,9 @@ def apply_staged(spec):
     return done
 
 
-def approve_ready():
-    done, ready = resolve_many("keep_flac", (), only_queue="ready")
-    log(f"approve-ready: {len(done)} of {len(ready)} moved into the FLAC library")
-
-
 def remember(kind, record):
     """history.json keeps what leaves bin.json, so the history page and totals outlive it."""
-    h = fm.load_json(HISTORY, {})
+    h = load_record(HISTORY, {})
     h.setdefault(kind, []).append(record)
     fm.save_json(HISTORY, h)
 
@@ -3445,8 +3440,6 @@ def main():
                 spec.append((int(bits[0]), bits[1], None if len(bits) < 3 else int(bits[2]) if bits[2].isdigit() else bits[2]))
             if not apply_staged(spec):
                 sys.exit("nothing was done")
-        elif a == ["approve-ready"]:
-            approve_ready()
         elif len(a) == 2 and a[0] == "undo":
             undo(a[1])
         elif a == ["empty-bin"]:

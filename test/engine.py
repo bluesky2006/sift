@@ -714,6 +714,15 @@ check([i["title"] for i in S.health_items(set())] == [], "a stored count the fre
 S.health(5)
 check(load(S.HEALTH)["albums"][f"{MUSIC}/FLAC/Fake/Copy"]["low"] == 2 and len(S.health_items(set())) == 1,
       "a record made under another rule is checked again, though its files haven't changed")
+good = open(S.HEALTH).read()
+open(S.HEALTH, "w").write(good[:len(good) // 2])             # cut off: won't parse
+try:
+    S.save_health({f"{MUSIC}/FLAC/Fake/Copy": None})
+    refused = False
+except RuntimeError:
+    refused = True
+check(refused and open(S.HEALTH).read() == good[:len(good) // 2], "a health.json that won't parse stops the save, never wiped")
+open(S.HEALTH, "w").write(good)
 h2 = S.health_items(set())[0]
 json.dump({"items": [h2]}, open(f"{STATE}/queue.json", "w"))
 r = sift("resolve", str(h2["id"]), "bin_album")

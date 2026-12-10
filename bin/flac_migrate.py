@@ -1,22 +1,16 @@
 #!/usr/bin/env python3
-"""Move finished Soularr FLAC albums into the Roon FLAC library and retire their MP3s.
+"""Classification for Sift: which Soularr FLAC albums match the MP3 they would replace.
+Sift's engine (sift.py) imports build_plan() and the shared check cache from here.
 
-    flac_migrate.py                      dry run: classify every held album, write the plan
-    flac_migrate.py --apply ID [ID ...]  migrate only these Lidarr-FLAC album ids (pilot)
-    flac_migrate.py --apply all          migrate everything marked retire or no_mp3
+    flac_migrate.py    dry run: classify every held album, write the plan and a report
 
-Moving (not copying) out of /mnt/roon-data/music-flac is only safe because each album is
-UNMONITORED in Lidarr-FLAC first, so Soularr's wanted list never sees it as missing, and
-recorded in flac-migrated.json, which soularr_dupes.py honours so it will not re-monitor a
-linked entry whose FLAC has "vanished".
-
-Per album, in this order: unmonitor in Lidarr-FLAC -> record in ledger -> rsync the album
-folder to /mnt/roon-music/FLAC (checksummed, source removed only after a good copy) ->
-move the MP3 album folder to /mnt/roon-music/MP3-superseded (same drive, instant,
-reversible). Lidarr-MP3 is left alone here; unmonitor it once Roon looks right.
+This file once also moved albums (the September 2026 migration, --apply). That code was
+removed on 10 Dec 2026: every move now goes through sift.py, recorded in bin.json for Undo.
+Albums moved are recorded in flac-migrated.json, which soularr_dupes.py honours so it will
+not re-monitor a linked entry whose FLAC has "vanished".
 """
 import collections, fcntl, hashlib, json, os, re, sqlite3, subprocess, sys, threading, time, \
-    unicodedata, urllib.request
+    unicodedata
 from datetime import datetime, timezone
 
 import mutagen
@@ -27,8 +21,6 @@ sys.path.insert(0, os.path.expanduser("~/claude-roon"))
 import soularr_dupes
 
 FLAC_API = "http://localhost:8687/api/v1"
-# Read from Lidarr's own config rather than kept here: this file is in a pushed repo.
-FLAC_CONFIG = "/DATA/AppData/lidarr-flac/config/config.xml"
 MP3_DB = "file:/DATA/AppData/lidarr/config/lidarr.db?mode=ro"
 FLAC_DB = "file:/DATA/AppData/lidarr-flac/config/lidarr.db?mode=ro"
 FLAC_SRC = "/mnt/roon-data/music-flac"
@@ -43,7 +35,6 @@ MIGRATED = os.path.join(HERE, "flac-migrated.json")
 RETURNED = os.path.join(HERE, "flac-returned.json")
 # damaged FLACs held in /mnt/roon-music/FLAC-damaged, with the MP3 folders they belong to
 DAMAGED = os.path.join(HERE, "flac-damaged.json")
-LOG = os.path.join(HERE, "flac-migrate.log")
 # per-file facts and per-album fingerprint results, keyed by size+mtime so nothing is
 # decoded or fingerprinted twice - a full check costs about a minute per album
 CACHE = os.path.join(HERE, "flac-check-cache.json")
@@ -54,27 +45,6 @@ DUR_TOLERANCE = 0.02       # equal track counts: totals must agree within 2% ...
 DUR_MIN_SLACK = 10         # ... or 10 seconds, whichever is larger
 FP_SECONDS = 300           # fingerprint this much of each track
 FP_SAME = 0.8              # same recording scores ~0.95+, different tracks ~0.55-0.7
-
-
-def flac_key():
-    with open(FLAC_CONFIG) as f:
-        return re.search(r"<ApiKey>([^<]+)</ApiKey>", f.read()).group(1)
-
-
-def log(msg):
-    line = f"{datetime.now():%Y-%m-%d %H:%M:%S}  {msg}"
-    print(line)
-    with open(LOG, "a") as f:
-        f.write(line + "\n")
-
-
-def api(path, method="GET", body=None):
-    req = urllib.request.Request(
-        FLAC_API + path, method=method,
-        headers={"X-Api-Key": flac_key(), "Content-Type": "application/json"},
-        data=json.dumps(body).encode() if body is not None else None)
-    raw = urllib.request.urlopen(req, timeout=120).read()
-    return json.loads(raw) if raw else {}
 
 
 def host(path, root):
@@ -584,7 +554,7 @@ def write_report(plan):
     return by
 
 
-# ---- apply -------------------------------------------------------------------
+# ---- ledger ------------------------------------------------------------------
 
 def arrival_stats(dest):
     """What soularr_status.py needs to keep counting an album after it left the drive.
@@ -596,80 +566,15 @@ def arrival_stats(dest):
                                 .strftime("%Y-%m-%d %H:%M:%S")}
 
 
-def migrate(e):
-    name = f"{e['artist']} - {e['title']} ({e['flac_id']})"
-    # keep_mp3 stays put: Simon does not want the same album in Roon twice
-    if e["status"] not in ("retire", "no_mp3"):
-        log(f"skip {name}: {e['status']}")
-        return False
-    if os.path.exists(e["dest"]):
-        log(f"skip {name}: destination exists")
-        return False
-
-    # 1. out of Soularr's reach before anything leaves the drive
-    api("/album/monitor", "PUT", {"albumIds": [e["flac_id"]], "monitored": False})
-    migrated = load_json(MIGRATED, {})
-    migrated[str(e["flac_id"])] = {
-        "mbid": e["mbid"], "artist": e["artist"], "title": e["title"], "status": e["status"],
-        "dest": e["dest"], "mp3_dirs": e.get("mp3_dirs", []) if e["status"] == "retire" else [],
-        "mp3_id": e.get("mp3_id"), "started": datetime.now().isoformat(timespec="seconds")}
-    save_json(MIGRATED, migrated)
-
-    # 2. FLAC across drives: checksummed copy, sources removed only once each file landed
-    os.makedirs(os.path.dirname(e["dest"]), exist_ok=True)
-    r = subprocess.run(["rsync", "-rt", "--checksum", "--remove-source-files",
-                        e["flac_dir"] + "/", e["dest"] + "/"], capture_output=True, text=True)
-    if r.returncode != 0:
-        log(f"FAILED rsync {name}: {r.stderr.strip()[:300]}")
-        return False
-    left = [os.path.join(dp, f) for dp, _, fs in os.walk(e["flac_dir"]) for f in fs]
-    if left:
-        log(f"FAILED {name}: {len(left)} file(s) left in source")
-        return False
-    subprocess.run(["find", e["flac_dir"], "-depth", "-type", "d", "-empty", "-delete"])
-    artist_dir = os.path.dirname(e["flac_dir"])
-    if os.path.isdir(artist_dir) and not os.listdir(artist_dir):
-        os.rmdir(artist_dir)
-
-    # 3. MP3 to quarantine - same drive, so a rename
-    if e["status"] == "retire":
-        for d in e["mp3_dirs"]:
-            target = os.path.join(QUARANTINE, os.path.relpath(d, MP3_ROOT))
-            if os.path.exists(target):
-                log(f"WARNING {name}: {target} exists, MP3 left in place")
-                continue
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            os.rename(d, target)
-            parent = os.path.dirname(d)
-            if not os.listdir(parent):
-                os.rmdir(parent)
-
-    migrated = load_json(MIGRATED, {})
-    migrated[str(e["flac_id"])].update(arrival_stats(e["dest"]))
-    migrated[str(e["flac_id"])]["done"] = datetime.now().isoformat(timespec="seconds")
-    save_json(MIGRATED, migrated)
-    log(f"migrated {name} [{e['status']}]")
-    return True
-
-
 def main():
-    if "--apply" not in sys.argv:
-        plan = build_plan()
-        save_cache()
-        save_json(PLAN, plan)
-        by = write_report(plan)
-        print(", ".join(f"{k}: {len(v)}" for k, v in sorted(by.items())))
-        print(f"report: {REPORT}")
-        return
-    want = sys.argv[sys.argv.index("--apply") + 1:]
-    plan = load_json(PLAN, [])
-    if not plan:
-        sys.exit("no plan - run without --apply first")
-    if want != ["all"]:
-        ids = {int(x) for x in want}
-        plan = [e for e in plan if e["flac_id"] in ids]
-    done = sum(migrate(e) for e in plan)
-    log(f"run finished: {done} of {len(plan)} migrated")
+    # dry run only: the migration finished in Sept 2026, and every move since goes through
+    # sift.py, which records it in bin.json for Undo
+    plan = build_plan()
+    save_cache()
+    save_json(PLAN, plan)
+    by = write_report(plan)
+    print(", ".join(f"{k}: {len(v)}" for k, v in sorted(by.items())))
+    print(f"report: {REPORT}")
 
 
 if __name__ == "__main__":

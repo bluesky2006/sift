@@ -505,7 +505,7 @@ function renderList() {
   $('jump').innerHTML = shown.map(({ key, name, items }) =>
     `<button type="button" role="tab" data-tab="${key}" aria-selected="${key === cur.key}">${esc(SHORT[key] || name)} <span class="count">${items.length}</span></button>`).join('');
   if (!cur) {
-    $('queues').innerHTML = `<p class="empty">${search ? 'No album matches.' : 'Nothing to review. Sift checks for new albums every two hours.'}</p>`;
+    $('queues').innerHTML = `<p class="empty">${search ? 'No album matches.' : 'Nothing to review. Sift checks for new albums every 30 minutes.'}</p>`;
   } else {
     const { key, name, blurb, items } = cur;
     // Stage all is for the albums an MP3 confirms; one with no MP3 to replace is decided on its own
