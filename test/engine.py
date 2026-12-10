@@ -344,6 +344,7 @@ os.environ.update({"SIFT_STATE": STATE, "SIFT_CONF": f"{T}/conf.json"})
 sys.path.insert(0, os.path.join(HERE, "..", "bin"))
 json.dump(conf, open(f"{T}/conf.json", "w"))
 import sift as S
+import urllib.error
 S.fm.CACHE = f"{T}/cache.json"                     # never the real check cache
 M = f"{T}/measure"
 os.makedirs(M, exist_ok=True)
@@ -1572,6 +1573,14 @@ found = S.want_search("fresh face new one")
 sid = load(f"{STATE}/want-search.json")["id"]
 check([(i["title"], i["more"], i["note"], i["wanted"]) for i in found] == [("New One", "Live", "deluxe", False), ("Away", "", "", True)]
       and found[0]["_mbid"] == "mb-new", "a search lists MusicBrainz's albums, saying which are already wanted, and keeps their ids")
+def lookup_fails(inst, path, method="GET", body=None):
+    raise urllib.error.HTTPError(path, 503, "Service Unavailable", {}, None)
+S.lidarr = lookup_fails
+check(S.want_search("daft punk") == [] and load(f"{STATE}/want-search.json")["failed"],
+      "a search Lidarr fails on (a 503) is recorded as failed, for the app to say so")
+S.lidarr = wanter
+found = S.want_search("fresh face new one")
+sid = load(f"{STATE}/want-search.json")["id"]
 try:
     S.want_add(sid + 1, 0); refused = False
 except SystemExit:

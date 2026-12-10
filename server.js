@@ -775,6 +775,7 @@ if ((m = /^\/api\/spectrum\/(d?\d+)\/(flac|mp3)\/(\d+)$/.exec(p)) && req.method 
       const err = await new Promise((resolve) => execFile(PYTHON, [ENGINE, 'want-search', term], { timeout: 90000 }, resolve));
       if (err) return json(res, 502, { error: "Lidarr-FLAC didn't answer the search. Try again in a minute." });
       const s = await readState('want-search.json', { items: [] });
+      if (s.failed) return json(res, 502, { error: "Lidarr couldn't do that search. Add the album's title, or change a word, and search again." });
       return json(res, 200, { id: s.id, items: s.items.map(({ artist, title, year, type, more, note, wanted }) => ({ artist, title, year, type, more, note, wanted })) });
     }
     if (p === '/api/want/add') {

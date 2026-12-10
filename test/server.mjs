@@ -351,6 +351,11 @@ try {
   check(ws.status === 200 && wsr.id === 1765000000000 && wsr.items[0].title === 'New One' && !JSON.stringify(wsr).includes('mb-secret'),
     'a search answers with the albums found, and not their MusicBrainz ids');
   check(lastCall().endsWith('want-search help fresh face'), `the engine gets the term as one argument, with no leading dash or control characters (${lastCall()})`);
+  const keepSearch = fs.readFileSync(path.join(STATE, 'want-search.json'));
+  fs.writeFileSync(path.join(STATE, 'want-search.json'), JSON.stringify({ id: 1, items: [], failed: true }));
+  const wf = await req('/api/want/search', { method: 'POST', body: { term: 'daft punk' }, csrf });
+  check(wf.status === 502 && /Add the album's title/.test((await wf.json()).error), 'a search Lidarr fails on says to add the title');
+  fs.writeFileSync(path.join(STATE, 'want-search.json'), keepSearch);
   check((await req('/api/want/search', { method: 'POST', body: { term: ' ' }, csrf })).status === 400
     && (await req('/api/want/search', { method: 'POST', body: { term: ['x'] }, csrf })).status === 400, 'an empty or non-text search is refused');
   const wc = await req('/api/want/cover/1765000000000/1');

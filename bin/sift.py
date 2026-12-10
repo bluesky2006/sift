@@ -2702,7 +2702,15 @@ WANT_SEARCH = os.path.join(STATE, "want-search.json")
 def want_search(term):
     """Look an album up on MusicBrainz through Lidarr-FLAC (as ~/claude-roon/want.mjs find
     does), kept in want-search.json so the app can pick one by its number in the list."""
-    hits = lidarr("flac", "/album/lookup?term=" + urllib.parse.quote(term))
+    try:
+        hits = lidarr("flac", "/album/lookup?term=" + urllib.parse.quote(term))
+    except urllib.error.HTTPError as e:
+        if e.code < 500:
+            raise
+        # Lidarr answers 503 when it can't read its metadata server's reply, which happens for
+        # some searches and not others ("daft punk" fails, "daft punk homework" doesn't)
+        fm.save_json(WANT_SEARCH, {"id": int(time.time() * 1000), "items": [], "failed": True})
+        return []
     hits = [h for h in hits if isinstance(h, dict) and h.get("foreignAlbumId")] if isinstance(hits, list) else []
     wanted = {i["id"] for i in fm.load_json(SOULARR_WANTED, {}).get("items", []) if not i.get("skipped")}
     items = [{"artist": (h.get("artist") or {}).get("artistName") or "", "title": h.get("title") or "",
