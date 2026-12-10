@@ -77,7 +77,7 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   progress), the `lock` files and the two cron logs.
 - Cron runs `sift.py check` at 25 minutes past every second hour, just after `soularr_maintenance.py`.
   If albums have arrived that weren't there at the last jot, it leaves Simon a jot in
-  JotScribe, at most once a day. The first run only records what is already waiting.
+  Jot, at most once a day. The first run only records what is already waiting.
 
 ## Checks on every album
 

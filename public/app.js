@@ -28,7 +28,7 @@ const QUEUES = [
   ['artwork', 'Missing artwork', 'Albums in the Roon FLAC library with no picture at all: none beside the files and none in them. '
     + 'Sift searches the Cover Art Archive, Apple and Deezer for pictures at least 1000 px after each check, and suggests the one that is surely this album; suggestions come first. '
     + 'Look the suggestions over, then use them, or open an album to choose another. You can undo each one from the bin.'],
-  ['arriving', 'Arriving', 'Imported in the last few hours; checked once Soularr has finished with them.'],
+  ['arriving', 'Arriving', 'Imported in the last 30 minutes; checked once Soularr has finished with them.'],
   ['downloads', 'Downloads', "Folders downloaded by hand in slskd. Soularr only imports what it fetched itself, so these wait here until you import them. "
     + 'Import asks Lidarr to move and rename the whole folder into the library in one go; the album then arrives in the queue like any other.'],
   ['wanted', 'Still wanted', "Albums Soularr is still looking for: Lidarr-FLAC's wanted list, read at each check. Remove one to stop Soularr looking for it. One whose download failed to import is skipped by Soularr until you press Try again. You can undo either from the bin."],

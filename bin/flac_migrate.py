@@ -499,7 +499,7 @@ def build_plan(one_album=()):
         elif foreign_audio(flac_files, a["id"], flac_owner) and a["id"] not in one_album:
             e["status"] = "manual"; e["notes"].append("The FLAC folder holds another album's audio")
         elif now - max(os.path.getmtime(p) for p in flac_files) < FRESH_HOURS * 3600:
-            e["status"] = "wait"; e["notes"].append("Imported in the last few hours")
+            e["status"] = "wait"; e["notes"].append("Imported in the last 30 minutes")
         elif os.path.exists(e["dest"]):
             e["status"] = "collision"; e["notes"].append("The album folder is already in the FLAC library")
         elif UNREADABLE in e["notes"]:
@@ -559,7 +559,7 @@ def write_report(plan):
         ("unconfirmed", "Leave both; some MP3 tracks have no fingerprint match in the FLAC"),
         ("damaged", "Leave both; FLAC files fail flac -t"),
         ("collision", "Skip; an album folder of that name is already in the FLAC library"),
-        ("wait", "Skip for now; imported in the last few hours"),
+        ("wait", "Skip for now; imported in the last 30 minutes"),
         ("manual", "Skip; needs a look"),
     ]
     out = [f"# FLAC migration dry run — {datetime.now():%d %b %Y %H:%M}", "",
