@@ -623,7 +623,33 @@ async function handle(req, res) {
     } catch { return send(res, 404, 'not found'); }
   }
 
-  if ((m = /^\/api\/spectrum\/(d?\d+)\/(flac|mp3)\/(\d+)$/.exec(p)) && req.method === 'GET') {
+    // a search result's cover: named by the search and its place in it, fetched from the Cover Art Archive on
+  // first view and kept by MusicBrainz id. shortcut: covers/s-*.jpg are never pruned (~20 KB each); prune if it grows
+  if ((m = /^\/api\/want\/cover\/(\d+)\/(\d+)$/.exec(p)) && req.method === 'GET') {
+    const s = await readState('want-search.json', { items: [] });
+    const item = Number(m[1]) === s.id && s.items[Number(m[2])];
+    if (!item) return send(res, 404, 'not found');
+    // no cover to be had: a 1x1 transparent GIF the page swaps for its empty square (a 404 would log an error),
+    // remembered as an empty file so the archive isn't asked again
+    const none = () => send(res, 200, Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
+      { 'Content-Type': 'image/gif', 'Cache-Control': 'private, max-age=86400' });
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(item._mbid)) return none();
+    const file = path.join(STATE, 'covers', `s-${item._mbid}.jpg`);
+    let data = await fsp.readFile(file).catch(() => null);
+    if (!data) {
+      const r = await fetch(`https://coverartarchive.org/release-group/${item._mbid}/front-250`,
+        { headers: { 'User-Agent': 'Sift/1.0 (a personal music library tool on roon)' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+      const ok = r && r.ok && /^image\//.test(r.headers.get('content-type') || '');
+      if (!ok && !(r && r.status === 404)) return none();      // the archive is down or slow: ask again next time
+      data = ok ? Buffer.from(await r.arrayBuffer()) : Buffer.alloc(0);
+      await fsp.mkdir(path.dirname(file), { recursive: true });
+      await fsp.writeFile(file, data);
+    }
+    if (!data.length) return none();
+    return send(res, 200, data, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' });
+  }
+
+if ((m = /^\/api\/spectrum\/(d?\d+)\/(flac|mp3)\/(\d+)$/.exec(p)) && req.method === 'GET') {
     const file = await trackFile(m[1], m[2], m[3]);
     if (!file) return send(res, 404, 'not found');
     const src = await fsp.stat(file).catch(() => null);

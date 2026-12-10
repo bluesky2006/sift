@@ -342,7 +342,10 @@ try {
   check((await req('/api/want/retry', { method: 'POST', body: { id: 4242 }, csrf })).status === 400, 'Try again refuses an album Soularr is not skipping');
   check((await req('/api/cover/w4242/../../auth')).status === 404, "a wanted album's cover can't reach outside covers");
   fs.writeFileSync(path.join(STATE, 'want-search.json'), JSON.stringify({ id: 1765000000000, items: [
-    { artist: 'Fresh Face', title: 'New One', year: '2019', type: 'Album', more: '', note: '', wanted: false, _mbid: 'mb-secret' }] }));
+    { artist: 'Fresh Face', title: 'New One', year: '2019', type: 'Album', more: '', note: '', wanted: false, _mbid: 'mb-secret' },
+    { artist: 'Kept', title: 'Cover', year: '', type: 'Album', more: '', note: '', wanted: false, _mbid: '0b6b4ba0-d9d4-4d2b-9a9c-5c2c4d1b0a11' }] }));
+  fs.mkdirSync(path.join(STATE, 'covers'), { recursive: true });
+  fs.writeFileSync(path.join(STATE, 'covers', 's-0b6b4ba0-d9d4-4d2b-9a9c-5c2c4d1b0a11.jpg'), 'jpegbytes');
   const ws = await req('/api/want/search', { method: 'POST', body: { term: '--help\nfresh face' }, csrf });
   const wsr = await ws.json();
   check(ws.status === 200 && wsr.id === 1765000000000 && wsr.items[0].title === 'New One' && !JSON.stringify(wsr).includes('mb-secret'),
@@ -350,8 +353,14 @@ try {
   check(lastCall().endsWith('want-search help fresh face'), `the engine gets the term as one argument, with no leading dash or control characters (${lastCall()})`);
   check((await req('/api/want/search', { method: 'POST', body: { term: ' ' }, csrf })).status === 400
     && (await req('/api/want/search', { method: 'POST', body: { term: ['x'] }, csrf })).status === 400, 'an empty or non-text search is refused');
+  const wc = await req('/api/want/cover/1765000000000/1');
+  check(wc.status === 200 && (await wc.text()) === 'jpegbytes', "a search result's cover is served from what was kept");
+  const nocover = await req('/api/want/cover/1765000000000/0');
+  check(nocover.status === 200 && nocover.headers.get('content-type') === 'image/gif', 'one with no real MusicBrainz id gets the blank picture, and nothing is fetched');
+  check((await req('/api/want/cover/1/1')).status === 404 && (await req('/api/want/cover/1765000000000/9')).status === 404,
+    'and only a result of the current search is served');
   check((await req('/api/want/add', { method: 'POST', body: { search: 1, n: 0 }, csrf })).status === 400
-    && (await req('/api/want/add', { method: 'POST', body: { search: 1765000000000, n: 1 }, csrf })).status === 400
+    && (await req('/api/want/add', { method: 'POST', body: { search: 1765000000000, n: 2 }, csrf })).status === 400
     && (await req('/api/want/add', { method: 'POST', body: { search: 1765000000000, n: 'mb-x' }, csrf })).status === 400,
     'an add must name the current search and a result in it');
   check((await req('/api/want/add', { method: 'POST', body: { search: 1765000000000, n: 0 }, csrf })).status === 202, 'a result of the current search can be added');

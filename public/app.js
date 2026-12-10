@@ -1820,10 +1820,17 @@ function renderWant() {
     if (!wantFound) return;
     const f = wantFound;
     $('wantlist').innerHTML = f.items.length ? `<div class="board">${f.items.map((r, n) => `<div class="row">
+      <img class="thumb" src="/api/want/cover/${f.id}/${n}" alt="" loading="lazy">
       <span class="rtext"><span class="rtitle">${esc(r.artist)} — ${esc(r.title)}</span>
       <span class="badges">${[r.type, r.more, r.year].filter(Boolean).map((b) => `<span class="badge">${esc(b)}</span>`).join('')}${r.note ? `<span class="rreason">${esc(r.note)}</span>` : ''}</span></span>
       ${r.wanted ? '<span class="badge">Already wanted</span>' : `<button class="small" data-want="${n}">${ic('plus')}Look for it</button>`}</div>`).join('')}</div>`
       : '<p class="empty">MusicBrainz has nothing by that name. Try fewer words.</p>';
+    // no cover on the Cover Art Archive: the same empty square as elsewhere
+    $('wantlist').querySelectorAll('img.thumb').forEach((img) => {
+      const empty = () => { const e = document.createElement('span'); e.className = 'thumb none'; img.replaceWith(e); };
+      img.onerror = empty;
+      img.onload = () => { if (img.naturalWidth <= 1) empty(); };       // the server's "no cover"
+    });
     $('wantlist').querySelectorAll('[data-want]').forEach((b) => {
       b.onclick = async () => {
         const r = f.items[Number(b.dataset.want)];

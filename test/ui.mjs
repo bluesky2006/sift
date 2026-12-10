@@ -772,6 +772,8 @@ try {
   check((await page.locator('#wantlist .row').first().textContent()).includes('deluxe') && await page.locator('#wantlist [data-want]').count() === 1
     && (await page.locator('#wantlist .row').nth(1).textContent()).includes('Already wanted'),
     'the results show each album with its type and note, and one already wanted has nothing to press');
+  await page.waitForFunction(() => document.querySelectorAll('#wantlist .row > .thumb.none').length === 2);
+  check(await page.locator('#wantlist .row > .thumb').count() === 2, 'a result with no cover to be had shows the empty square');
   await page.click('[data-want="0"]');
   check((await page.locator('#dtitle').textContent()) === 'Look for this album?', 'Look for it asks first');
   await page.click('#dok');
