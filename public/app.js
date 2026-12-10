@@ -345,7 +345,8 @@ async function followJob() {
           download_import: 'Imported. The album is in Arriving until Sift checks it.', download_import_anyway: 'Imported. The album is in Arriving until Sift checks it.',
           download_add: 'Added to Lidarr, unmonitored, and the folder checked against it again.', download_release: 'Release changed, and the folder checked again.',
           download_keep: 'Kept, in the Roon library. You can undo this from the bin.', download_keep_find: 'Kept. Soularr will look for a FLAC. You can undo this from the bin.', download_bin: 'The download is in the bin.',
-          unwant: 'Soularr will stop looking for it. You can undo this from the bin.' }[job.kind];
+          unwant: 'Soularr will stop looking for it. You can undo this from the bin.',
+          want_add: 'Soularr will look for it. You can undo this from the bin.' }[job.kind];
         if (note) toast(note, /bin/.test(note) && job.kind !== 'empty-bin' ? openBin : null);
       } else if (inline) {
         toast('The check failed. History has the error.');
@@ -506,6 +507,7 @@ function renderList() {
         .map(([k, name]) => `<button class="ghost small" data-artpick="${k}">${name}</button>`).join('') : ''}<button class="ghost small" data-all="${key}">${ic('checks')}Select all</button></span>` : '')
       + (!selecting && !search && key === 'ready' && confirmed.length ? `<button class="primary" id="approve">${ic('layers')}Stage all ${confirmed.length}</button>` : '')
       + (key === 'staged' && items.length ? `<button class="primary" id="applystaged"></button>` : '')
+      + (key === 'wanted' && !selecting ? `<a class="button primary" href="#/want">${ic('plus')}Add an album</a>` : '')
       + '</div>';
     $('queues').innerHTML = `<section class="queue" id="q-${key}" role="tabpanel">${head}<p class="blurb">${blurb}</p>`
       + (key === 'artwork' ? artworkTools(items) : '')
@@ -1735,7 +1737,7 @@ $('seek').onchange = () => { active.currentTime = Number($('seek').value); seeki
 
 const DECIDED = { keep_flac: 'Kept FLAC', keep_mp3: 'Kept MP3', refetch: 'Refetched', bin_album: 'Album put in the bin',
   check: 'Check for new arrivals', adopted: 'Added from the shell', bin_track: 'Track put in the bin', reorder: 'FLAC tracks renumbered', block_user: 'Soulseek user blocked',
-  strip_id3: 'ID3v1 tags cut off', art: 'Artwork written into the files', bin_download: 'Download put in the bin', import_download: 'Download imported by Lidarr (the folder left behind)', sleeve_file: 'Filed for Sleeve (Send to Soulseek)', cover: 'Cover fetched from the shell', unwant: 'Taken off the wanted list (unmonitored in Lidarr-FLAC)' };
+  strip_id3: 'ID3v1 tags cut off', art: 'Artwork written into the files', bin_download: 'Download put in the bin', import_download: 'Download imported by Lidarr (the folder left behind)', sleeve_file: 'Filed for Sleeve (Send to Soulseek)', cover: 'Cover fetched from the shell', want: 'Put on the wanted list (monitored in Lidarr-FLAC)', unwant: 'Taken off the wanted list (unmonitored in Lidarr-FLAC)' };
 
 function renderBin() {
   document.title = 'Bin · Sift';
@@ -1789,13 +1791,58 @@ function renderBin() {
   if ($('emptyold')) $('emptyold').onclick = emptyWith(true);
 }
 
+// ---- add an album to the wanted list -------------------------------------------
+// The search runs on the server, which keeps the results; picking one sends its number in
+// that list and the search's id, never the album's MusicBrainz id.
+
+let wantFound = null;
+function renderWant() {
+  document.title = 'Add an album · Sift';
+  view.innerHTML = `<div class="qhead"><h2>Add an album to the wanted list</h2></div>
+    <p class="blurb">Search MusicBrainz, through Lidarr-FLAC, then pick the right album. It is added to Lidarr-FLAC if it isn't there,
+      and monitored, so Soularr looks for a FLAC of it at its next sweep. You can undo that from the bin.</p>
+    <form class="wantform" id="wantform"><input type="search" id="wantterm" placeholder="Artist and album" aria-label="Artist and album" autocomplete="off" maxlength="200" required>
+      <button class="primary" id="wantgo">Search</button></form><div id="wantlist"></div>`;
+  const list = () => {
+    if (!wantFound) return;
+    const f = wantFound;
+    $('wantlist').innerHTML = f.items.length ? `<div class="board">${f.items.map((r, n) => `<div class="row">
+      <span class="rtext"><span class="rtitle">${esc(r.artist)} — ${esc(r.title)}</span>
+      <span class="badges">${[r.type, r.more, r.year].filter(Boolean).map((b) => `<span class="badge">${esc(b)}</span>`).join('')}${r.note ? `<span class="rreason">${esc(r.note)}</span>` : ''}</span></span>
+      ${r.wanted ? '<span class="badge">Already wanted</span>' : `<button class="small" data-want="${n}">${ic('plus')}Look for it</button>`}</div>`).join('')}</div>`
+      : '<p class="empty">MusicBrainz has nothing by that name. Try fewer words.</p>';
+    $('wantlist').querySelectorAll('[data-want]').forEach((b) => {
+      b.onclick = async () => {
+        const r = f.items[Number(b.dataset.want)];
+        if (!await ask({ title: 'Look for this album?', ok: 'Look for it',
+          body: `${r.artist} — ${r.title}${r.year ? ` (${r.year})` : ''} goes on Soularr's wanted list: monitored in Lidarr-FLAC, and added there first if it isn't. You can undo this from the bin.` })) return;
+        tab = 'wanted'; localStorage.setItem('sift-tab', tab);
+        afterJob = '#/';
+        run('/api/want/add', { search: f.id, n: Number(b.dataset.want) });
+      };
+    });
+  };
+  if (wantFound) { $('wantterm').value = wantFound.term; list(); }
+  $('wantform').onsubmit = async (ev) => {
+    ev.preventDefault();
+    const term = $('wantterm').value.trim();
+    if (!term) return;
+    $('wantgo').disabled = true;
+    $('wantlist').innerHTML = '<p class="empty">Searching…</p>';
+    try { wantFound = { ...await api('/api/want/search', { term }), term }; list(); } catch (e) { $('wantlist').innerHTML = ''; toast(e.message); }
+    if ($('wantgo')) $('wantgo').disabled = false;
+  };
+  if (!wantFound) $('wantterm').focus();
+}
+
 // ---- history -----------------------------------------------------------------
 
 const OUTCOME = { bin: ['In the bin', ''], undone: ['Undone', 'muted'], emptied: ['Deleted for good', ''], failed: ['Failed', 'bad'] };
 const DECIDED_MANY = { 'apply-staged': 'Approve', check: 'Check', undo: 'Undo', 'empty-bin': 'Empty bin',
   pair: 'Pair tracks', unpair: 'Forget a pair', one_album: 'One album', watch_on: 'Watch for a better copy',
   watch_off: 'Stop watching', dismiss: 'Looks fine', downloads: 'List downloads', download_import: 'Import download',
-  download_import_anyway: 'Import download anyway', download_add: 'Add to Lidarr', download_release: 'Change release', download_keep: 'Keep download as is', download_bin: 'Download put in the bin', download_keep_find: 'Keep download and find a FLAC', 'art-many': 'Artwork for several albums' };
+  download_import_anyway: 'Import download anyway', download_add: 'Add to Lidarr', download_release: 'Change release', download_keep: 'Keep download as is', download_bin: 'Download put in the bin', download_keep_find: 'Keep download and find a FLAC', 'art-many': 'Artwork for several albums',
+  unwant: 'No longer wanted', want_add: 'Add an album to the wanted list' };
 
 async function renderHistory() {
   document.title = 'History · Sift';
@@ -1891,6 +1938,7 @@ function route() {
   album = null;
   if (h === '#/bin') return renderBin();
   if (h === '#/history') return renderHistory();
+  if (h === '#/want') return renderWant();
   return renderList();
 }
 

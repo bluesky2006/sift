@@ -740,6 +740,25 @@ async function handle(req, res) {
       const j = startJob(body.tool, args, label);
       return j ? json(res, 202, { job: j.id }) : busy();
     }
+    if (p === '/api/want/search') {
+      // the one free text the engine is given: a search term, as a single argument, never a command
+      const term = typeof body.term === 'string' ? body.term.replace(/[\x00-\x1f\x7f]/g, ' ').trim().replace(/^-+/, '') : '';
+      if (!term || term.length > 200) return json(res, 400, { error: 'Type an artist and an album to search for.' });
+      const err = await new Promise((resolve) => execFile(PYTHON, [ENGINE, 'want-search', term], { timeout: 90000 }, resolve));
+      if (err) return json(res, 502, { error: "Lidarr-FLAC didn't answer the search. Try again in a minute." });
+      const s = await readState('want-search.json', { items: [] });
+      return json(res, 200, { id: s.id, items: s.items.map(({ artist, title, year, type, more, note, wanted }) => ({ artist, title, year, type, more, note, wanted })) });
+    }
+    if (p === '/api/want/add') {
+      // an index into the search the server holds: the MusicBrainz id never comes from the browser
+      const s = await readState('want-search.json', { items: [] });
+      const n = Number(body.n);
+      const item = body.search === s.id && Number.isInteger(n) && s.items[n];
+      if (!item) return json(res, 400, { error: 'That search has been replaced by another. Search again.' });
+      audit({ event: 'want', search: s.id, n, label: `${item.artist} — ${item.title}` });
+      const j = startJob('want_add', ['want-add', String(s.id), String(n)], `Wanted: ${item.artist} — ${item.title}`);
+      return j ? json(res, 202, { job: j.id }) : busy();
+    }
     if (p === '/api/unwant') {
       // take an album off Soularr's wanted list: the id must be one the engine listed
       const id = Number(body.id);

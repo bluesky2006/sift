@@ -1536,6 +1536,61 @@ calls = [json.loads(l) for l in open(API)]
 check(r.returncode == 0 and ["flac", "PUT", "/album/monitor", {"albumIds": [77], "monitored": True}] in calls,
       "and Undo monitors it again")
 
+print("adding an album to Soularr's wanted list")
+calls = []
+def wanter(inst, path, method="GET", body=None):
+    calls.append((inst, method, path, body))
+    if path.startswith("/album/lookup?term=lidarr%3Amb-new"):
+        return [{"foreignAlbumId": "mb-new", "title": "New One", "artist": {"artistName": "Fresh Face"}}]
+    if path.startswith("/album/lookup"):
+        return [{"foreignAlbumId": "mb-new", "title": "New One", "releaseDate": "2019-03-01", "albumType": "Album",
+                 "secondaryTypes": ["Live"], "disambiguation": "deluxe", "artist": {"artistName": "Fresh Face"}},
+                {"foreignAlbumId": "mb-far", "id": 77, "title": "Away", "artist": {"artistName": "Far"}}, {"no": "mbid"}]
+    if path == "/album" and method == "POST":
+        return {"id": 88, "artistId": 9}
+    if path == "/artist/9" and method == "GET":
+        return {"id": 9, "artistName": "Fresh Face", "monitored": False}
+    if path == "/album/88":
+        return {"monitored": False}
+    if path.startswith("/wanted/missing"):
+        return {"records": [{"id": 77, "title": "Away", "artist": {"artistName": "Far"}}], "totalRecords": 1}
+    if path.startswith("/command"):
+        return []
+    return fake_lidarr(inst, path, method, body)
+S.lidarr = wanter
+json.dump({"checked": "x", "items": [{"id": 77, "artist": "Far", "title": "Away", "cover": False}]}, open(f"{STATE}/soularr-wanted.json", "w"))
+found = S.want_search("fresh face new one")
+sid = load(f"{STATE}/want-search.json")["id"]
+check([(i["title"], i["more"], i["note"], i["wanted"]) for i in found] == [("New One", "Live", "deluxe", False), ("Away", "", "", True)]
+      and found[0]["_mbid"] == "mb-new", "a search lists MusicBrainz's albums, saying which are already wanted, and keeps their ids")
+try:
+    S.want_add(sid + 1, 0); refused = False
+except SystemExit:
+    refused = True
+check(refused, "an add from a search that has been replaced is refused")
+try:
+    S.want_add(sid, 1); refused = False
+except SystemExit:
+    refused = True
+check(refused, "an album already on the wanted list is refused")
+json.dump({"88": {"mbid": "mb-new", "artist": "Fresh Face", "album": "New One"}}, open(S.CONF["returned"], "w"))
+calls.clear()
+S.want_add(sid, 0)
+entry = load(f"{STATE}/bin.json")["entries"][-1]
+check(any(c[1] == "POST" and c[2] == "/album" and c[3]["foreignAlbumId"] == "mb-new" for c in calls)
+      and ("flac", "PUT", "/artist/9", {"id": 9, "artistName": "Fresh Face", "monitored": True}) in calls
+      and ("flac", "PUT", "/album/monitor", {"albumIds": [88], "monitored": True}) in calls,
+      "adding a new album puts it in Lidarr-FLAC, monitors its artist (or Lidarr won't list it as missing) and the album")
+check(entry["decision"] == "want" and entry["album_id"] == 88 and "88" not in load(S.CONF["returned"])
+      and "88" in load(S.CONF["wanted"]), "it is a bin entry, off the returned ledger and on wanted.json")
+S.lidarr = real_lidarr
+open(API, "w").close()
+r = sift("undo", entry["id"])
+calls = [json.loads(l) for l in open(API)]
+check(r.returncode == 0 and ["flac", "PUT", "/album/monitor", {"albumIds": [88], "monitored": False}] in calls
+      and load(S.CONF["returned"])["88"]["mbid"] == "mb-new" and "88" not in load(S.CONF["wanted"]),
+      "and Undo puts monitoring back as it was, and the returned ledger entry")
+
 shutil.rmtree(T)
 print(f"\n{'all passed' if not failures else f'{failures} FAILED'}")
 sys.exit(1 if failures else 0)

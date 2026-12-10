@@ -13,6 +13,8 @@
     sift.py strip-id3 [FOLDER...]      cut ID3v1 tags off the end of intact library FLACs (undo in the bin)
     sift.py adopt PATH LABEL           shell only: put an existing folder in the bin
     sift.py downloads                  list slskd's hand-made downloads, write downloads.json
+    sift.py want-search TERMS          look an album up on MusicBrainz via Lidarr-FLAC, write want-search.json
+    sift.py want-add SEARCH N          put result N of that search on Soularr's wanted list (Undo unmonitors)
     sift.py unwant ID                  take a Lidarr-FLAC album off Soularr's wanted list (unmonitor; Undo re-monitors)
     sift.py download ID ACTION         import | import-anyway | add | keep | keep-find | bin | release N, for a listed download
     sift.py fetch-cover INST ALBUM     shell only: put a cover.jpg beside an imported album that has none
@@ -2077,7 +2079,7 @@ def watch(item, on):
 
 DECISION_NAMES = {"keep_flac": "Keep FLAC", "keep_mp3": "Keep MP3", "refetch": "Get a better FLAC",
                   "bin_album": "Put in the bin", "dismiss": "Looks fine",
-                  "unwant": "No longer wanted"}
+                  "unwant": "No longer wanted", "want": "Wanted"}
 
 
 def decision_name(d):
@@ -2258,7 +2260,7 @@ def undo(entry_id):
         remember("undone", {**summary(entry), "undone": now()})
         rescan("flac"), rescan("mp3")
         refresh_queue()
-        if entry["decision"] == "unwant":
+        if entry["decision"] in ("unwant", "want"):
             try:
                 scan_wanted()                     # back on the Wanted tab straight away
             except Exception as e:
@@ -2691,6 +2693,47 @@ def unwant(album_id):
         log(f"no longer wanted: {item['artist']} — {item['title']} (Lidarr-FLAC album {album_id})")
 
 
+WANT_SEARCH = os.path.join(STATE, "want-search.json")
+
+
+def want_search(term):
+    """Look an album up on MusicBrainz through Lidarr-FLAC (as ~/claude-roon/want.mjs find
+    does), kept in want-search.json so the app can pick one by its number in the list."""
+    hits = lidarr("flac", "/album/lookup?term=" + urllib.parse.quote(term))
+    hits = [h for h in hits if isinstance(h, dict) and h.get("foreignAlbumId")] if isinstance(hits, list) else []
+    wanted = {i["id"] for i in fm.load_json(SOULARR_WANTED, {}).get("items", [])}
+    items = [{"artist": (h.get("artist") or {}).get("artistName") or "", "title": h.get("title") or "",
+              "year": (h.get("releaseDate") or "")[:4], "type": h.get("albumType") or "",
+              "more": ", ".join(t if isinstance(t, str) else t.get("name", "") for t in h.get("secondaryTypes") or []),
+              "note": h.get("disambiguation") or "", "wanted": bool(h.get("id")) and h["id"] in wanted,
+              "_mbid": h["foreignAlbumId"]} for h in hits[:25]]
+    fm.save_json(WANT_SEARCH, {"id": int(time.time() * 1000), "items": items})
+    return items
+
+
+def want_add(search_id, n):
+    """Put result `n` of the last search on Soularr's wanted list: added to Lidarr-FLAC if it
+    isn't there, monitored, and cleared from the returned ledger as Keep it and look for a
+    FLAC does, so Soularr doesn't pass it over. A bin entry whose Undo unmonitors it again."""
+    with Lock():
+        s = fm.load_json(WANT_SEARCH, {})
+        if s.get("id") != search_id or not 0 <= n < len(s.get("items", [])):
+            raise SystemExit("that search has been replaced by another: search again")
+        item = s["items"][n]
+        album = flac_album(item["_mbid"])
+        if any(i["id"] == album for i in fm.load_json(SOULARR_WANTED, {}).get("items", [])):
+            raise SystemExit("that album is already on the wanted list")
+        en = Entry("want", {"id": album, "artist": item["artist"], "title": item["title"]})
+        en.ledger("returned", str(album), None)
+        en.monitor("flac", album, True)
+        save_entry(en.d)
+        log(f"wanted: {item['artist']} — {item['title']} (Lidarr-FLAC album {album})")
+    try:
+        scan_wanted()                             # on the Wanted tab straight away
+    except Exception as e:
+        log(f"WARNING: Soularr's wanted list not read ({e})")
+
+
 def find_download(item_id):
     items = fm.load_json(DOWNLOADS, {}).get("items", [])
     if sum(1 for i in items if i["id"] == item_id) > 1:   # two folder names hashed alike
@@ -2863,16 +2906,30 @@ def flac_wanted(item):
     found = lookup_album("flac", {**tags, "artist": item["artist"], "album": item["title"]}, item["name"])
     if not found:
         raise RuntimeError("neither Lidarr-FLAC nor MusicBrainz knows this album, so there is no FLAC to look for: use Keep as is")
-    hits = lidarr("flac", "/album/lookup?term=" + urllib.parse.quote("lidarr:" + found["mbid"]))
-    alb = next((h for h in hits if h.get("foreignAlbumId") == found["mbid"]), None) if isinstance(hits, list) else None
+    return flac_album(found["mbid"])
+
+
+def flac_album(mbid):
+    """Lidarr-FLAC's album for a MusicBrainz release group, added unmonitored if it hasn't it.
+    Its artist is monitored, since Lidarr's missing list (what Soularr reads) leaves out the
+    albums of an unmonitored artist; that monitors none of the artist's other albums, and
+    stays after Undo, as an added album does."""
+    hits = lidarr("flac", "/album/lookup?term=" + urllib.parse.quote("lidarr:" + mbid))
+    alb = next((h for h in hits if h.get("foreignAlbumId") == mbid), None) if isinstance(hits, list) else None
     if not alb:
         raise RuntimeError("Lidarr-FLAC no longer finds that album on MusicBrainz")
-    if alb.get("id"):
-        return alb["id"]                          # already in Lidarr-FLAC under another name
-    res = add_album("flac", alb)
-    log(f"added to Lidarr-FLAC to look for a FLAC: {found['artist']} — {found['title']} (album {res.get('id')})")
-    wait_refresh("flac")
-    return res.get("id")
+    if alb.get("id"):                             # already in Lidarr-FLAC, maybe under another name
+        album, artist = alb["id"], alb.get("artistId") or (alb.get("artist") or {}).get("id")
+    else:
+        res = add_album("flac", alb)
+        album, artist = res.get("id"), res.get("artistId")
+        log(f"added to Lidarr-FLAC: {alb['artist'].get('artistName')} — {alb.get('title')} (album {album})")
+        wait_refresh("flac")
+    if artist:
+        a = lidarr("flac", f"/artist/{artist}")
+        if a.get("monitored") is False:
+            lidarr("flac", f"/artist/{artist}", "PUT", {**a, "monitored": True})
+    return album
 
 
 def wait_refresh(inst, minutes=3):
@@ -3368,6 +3425,10 @@ def main():
             track_tool(int(a[1]), a[0], a[2:])
         elif len(a) == 3 and a[0] == "adopt":
             adopt(a[1], a[2])
+        elif len(a) == 2 and a[0] == "want-search" and a[1].strip():
+            want_search(a[1].strip())
+        elif len(a) == 3 and a[0] == "want-add" and a[1].isdigit() and a[2].isdigit():
+            want_add(int(a[1]), int(a[2]))
         elif len(a) == 2 and a[0] == "unwant" and a[1].isdigit():
             unwant(int(a[1]))
         elif a == ["downloads"]:

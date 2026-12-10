@@ -340,6 +340,22 @@ try {
     "state lists Soularr's wanted albums, and only their names");
   check((await req('/api/unwant', { method: 'POST', body: { id: 99 }, csrf })).status === 400, 'unwant refuses an album not on the wanted list');
   check((await req('/api/cover/w4242/../../auth')).status === 404, "a wanted album's cover can't reach outside covers");
+  fs.writeFileSync(path.join(STATE, 'want-search.json'), JSON.stringify({ id: 1765000000000, items: [
+    { artist: 'Fresh Face', title: 'New One', year: '2019', type: 'Album', more: '', note: '', wanted: false, _mbid: 'mb-secret' }] }));
+  const ws = await req('/api/want/search', { method: 'POST', body: { term: '--help\nfresh face' }, csrf });
+  const wsr = await ws.json();
+  check(ws.status === 200 && wsr.id === 1765000000000 && wsr.items[0].title === 'New One' && !JSON.stringify(wsr).includes('mb-secret'),
+    'a search answers with the albums found, and not their MusicBrainz ids');
+  check(lastCall().endsWith('want-search help fresh face'), `the engine gets the term as one argument, with no leading dash or control characters (${lastCall()})`);
+  check((await req('/api/want/search', { method: 'POST', body: { term: ' ' }, csrf })).status === 400
+    && (await req('/api/want/search', { method: 'POST', body: { term: ['x'] }, csrf })).status === 400, 'an empty or non-text search is refused');
+  check((await req('/api/want/add', { method: 'POST', body: { search: 1, n: 0 }, csrf })).status === 400
+    && (await req('/api/want/add', { method: 'POST', body: { search: 1765000000000, n: 1 }, csrf })).status === 400
+    && (await req('/api/want/add', { method: 'POST', body: { search: 1765000000000, n: 'mb-x' }, csrf })).status === 400,
+    'an add must name the current search and a result in it');
+  check((await req('/api/want/add', { method: 'POST', body: { search: 1765000000000, n: 0 }, csrf })).status === 202, 'a result of the current search can be added');
+  await new Promise((res) => setTimeout(res, 1500));
+  check(lastCall().endsWith('want-add 1765000000000 0'), 'and the engine gets the search and the index, nothing else');
   const dl = await (await req('/api/download/700000001')).json();
   check(!JSON.stringify(dl).includes('/secret') && !JSON.stringify(dl).includes(MUSIC) && dl.paths[0] === 'Alb/01.flac' && dl.paths[1] === null,
     `a download shows each file inside its folder, and nothing for one outside it (${JSON.stringify(dl.paths)})`);

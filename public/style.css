@@ -435,8 +435,9 @@ dialog p { margin: 0; color: var(--muted); }
 .queue { scroll-margin-top: 52px; }
 
 /* list tools: search, sort, select */
-.listtools { display: flex; gap: 8px; align-items: center; margin: 4px 4px 0; }
-.listtools input[type=search] { flex: 1; min-width: 0; font: inherit; padding: 9px 12px; border-radius: 8px;
+.listtools, .wantform { display: flex; gap: 8px; align-items: center; margin: 4px 4px 0; }
+.wantform { margin-bottom: 12px; }
+.listtools input[type=search], .wantform input[type=search] { flex: 1; min-width: 0; font: inherit; padding: 9px 12px; border-radius: 8px;
   border: 1px solid var(--line); color: var(--text); transition: border-color .2s, box-shadow .2s;
   background: var(--panel); }
 .listtools select { font: inherit; padding: 9px 32px 9px 12px; border-radius: 8px; border: 1px solid var(--line);

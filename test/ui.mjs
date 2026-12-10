@@ -92,6 +92,9 @@ fs.writeFileSync(path.join(STATE, 'artwork/found.json'), JSON.stringify({ albums
     cands: [{ key: 'b'.repeat(40), ext: 'jpg', w: 1400, h: 1400, source: 'Deezer', album: 'Fine', artist: 'Other', sure: false, same: true }] } } }));
 fs.writeFileSync(path.join(STATE, 'soularr-wanted.json'), JSON.stringify({ checked: new Date().toISOString(),
   items: [{ id: 4242, artist: 'Wanted One', title: 'Still Out There', year: '1999', type: 'EP', cover: true }] }));
+fs.writeFileSync(path.join(STATE, 'want-search.json'), JSON.stringify({ id: 1765000000000, items: [
+  { artist: 'Fresh Face', title: 'New One', year: '2019', type: 'Album', more: 'Live', note: 'deluxe', wanted: false, _mbid: 'mb-new' },
+  { artist: 'Wanted One', title: 'Still Out There', year: '1999', type: 'EP', more: '', note: '', wanted: true, _mbid: 'mb-old' }] }));
 fs.writeFileSync(path.join(STATE, 'downloads.json'), JSON.stringify({ checked: new Date().toISOString(), items: [{
   id: 700000001, name: 'Found It Folder', artist: 'Someone', title: 'Found It', kind: 'flac', inst: 'flac', busy: false, cover: false,
   blocked: "Lidarr-FLAC doesn't know this album: add it first", allowed: ['add', 'bin'], force_ok: false, damaged: 0, date: '2020',
@@ -748,6 +751,19 @@ try {
   await page.click('[data-unwant="4242"]');
   check((await page.locator('#dtitle').textContent()) === 'Stop looking for this album?', 'Remove asks first');
   await page.keyboard.press('Escape');
+  await page.click('#q-wanted a[href="#/want"]');
+  await page.fill('#wantterm', 'fresh face new one');
+  await page.click('#wantgo');
+  await page.waitForSelector('#wantlist .row');
+  check(calls().some((c) => c.endsWith('want-search fresh face new one')), 'Add an album searches with what was typed');
+  check((await page.locator('#wantlist .row').first().textContent()).includes('deluxe') && await page.locator('#wantlist [data-want]').count() === 1
+    && (await page.locator('#wantlist .row').nth(1).textContent()).includes('Already wanted'),
+    'the results show each album with its type and note, and one already wanted has nothing to press');
+  await page.click('[data-want="0"]');
+  check((await page.locator('#dtitle').textContent()) === 'Look for this album?', 'Look for it asks first');
+  await page.click('#dok');
+  await page.waitForFunction(() => location.hash === '#/' || location.hash === '');
+  check(calls().some((c) => c.endsWith('want-add 1765000000000 0')), 'and then adds it by its place in the search');
 
   console.log('missing artwork');
   await page.click('[data-tab="artwork"]');
