@@ -91,7 +91,8 @@ fs.writeFileSync(path.join(STATE, 'artwork/found.json'), JSON.stringify({ albums
   q2: { found: new Date().toISOString(), state: 'suggested', pick: 0, small: 0,
     cands: [{ key: 'b'.repeat(40), ext: 'jpg', w: 1400, h: 1400, source: 'Deezer', album: 'Fine', artist: 'Other', sure: false, same: true }] } } }));
 fs.writeFileSync(path.join(STATE, 'soularr-wanted.json'), JSON.stringify({ checked: new Date().toISOString(),
-  items: [{ id: 4242, artist: 'Wanted One', title: 'Still Out There', year: '1999', type: 'EP', cover: true }] }));
+  items: [{ id: 4242, artist: 'Wanted One', title: 'Still Out There', year: '1999', type: 'EP', cover: true },
+    { id: 4343, artist: 'Wanted Two', title: 'Failed Once', year: '', type: 'Album', cover: false, skipped: true }] }));
 fs.writeFileSync(path.join(STATE, 'want-search.json'), JSON.stringify({ id: 1765000000000, items: [
   { artist: 'Fresh Face', title: 'New One', year: '2019', type: 'Album', more: 'Live', note: 'deluxe', wanted: false, _mbid: 'mb-new' },
   { artist: 'Wanted One', title: 'Still Out There', year: '1999', type: 'EP', more: '', note: '', wanted: true, _mbid: 'mb-old' }] }));
@@ -146,7 +147,7 @@ try {
   check(await page.locator('#q-ready a.row').count() === 2
     && (await page.locator('#q-ready .badge.warn').textContent()) === 'No MP3 to replace',
     'a ready album with no MP3 to replace says so, and Stage all counts only the other one');
-  check((await page.locator('.jump [role=tab]').allTextContents()).join('|') === 'Ready 2|Suspect FLAC 1|Different or unconfirmed 2|Health 1|Artwork 2|Downloads 1|Wanted 1', 'queue tabs with counts');
+  check((await page.locator('.jump [role=tab]').allTextContents()).join('|') === 'Ready 2|Suspect FLAC 1|Different or unconfirmed 2|Health 1|Artwork 2|Downloads 1|Wanted 2', 'queue tabs with counts');
   check(await page.locator('section.queue').count() === 1 && await page.locator('#q-ready').count() === 1, 'only the Ready tab shows at first');
   await page.click('[data-tab="suspect"]');
   check((await page.locator('#q-suspect .badge.bad').textContent()) === 'FLAC stops at 16.0 kHz', 'a tab shows its queue; a suspect album shows where its FLAC stops');
@@ -191,7 +192,7 @@ try {
   await page.waitForSelector('[data-tab="staged"]');
   check(!calls().some((c) => /resolve|apply-staged/.test(c)), 'a decision on the selection is staged, and nothing runs');
   check(await page.locator('#selbar').isHidden() && await page.locator('input.pick').count() === 0, 'and Select mode ends');
-  check((await page.locator('.jump [role=tab]').allTextContents()).join('|') === 'Staged 2|Ready 1|Different or unconfirmed 2|Health 1|Artwork 2|Downloads 1|Wanted 1',
+  check((await page.locator('.jump [role=tab]').allTextContents()).join('|') === 'Staged 2|Ready 1|Different or unconfirmed 2|Health 1|Artwork 2|Downloads 1|Wanted 2',
     'the staged albums leave their queues for a Staged tab');
 
   console.log('staged');
@@ -745,12 +746,21 @@ try {
   await page.reload();
   await page.click('[data-tab="wanted"]');
   await page.waitForSelector('#q-wanted');
-  check((await page.locator('#q-wanted .rtitle').textContent()) === 'Wanted One — Still Out There'
+  check((await page.locator('#q-wanted .rtitle').first().textContent()) === 'Wanted One — Still Out There'
     && await page.locator('#q-wanted a.row').count() === 0, "the Still wanted tab lists Soularr's albums, with nothing to open");
   check(await page.locator('#q-wanted img[src="/api/cover/w4242"]').count() === 1, 'with its cover');
   await page.click('[data-unwant="4242"]');
   check((await page.locator('#dtitle').textContent()) === 'Stop looking for this album?', 'Remove asks first');
   await page.keyboard.press('Escape');
+  check(await page.locator('#q-wanted [data-retry]').count() === 1
+    && (await page.locator('#q-wanted .row').nth(1).textContent()).includes('Skipped after a failed import'),
+    'an album Soularr skips says so, and only it offers Try again');
+  await page.click('[data-retry="4343"]');
+  check((await page.locator('#dtitle').textContent()) === 'Try again for this album?', 'Try again asks first');
+  await page.click('#dok');
+  await page.waitForFunction(() => !document.querySelector('#dialog').open);
+  for (let k = 0; k < 20 && !calls().some((c) => c.endsWith('want-retry 4343')); k++) await page.waitForTimeout(100);
+  check(calls().some((c) => c.endsWith('want-retry 4343')), 'and then runs it by the album id');
   await page.click('#q-wanted a[href="#/want"]');
   await page.fill('#wantterm', 'fresh face new one');
   await page.click('#wantgo');

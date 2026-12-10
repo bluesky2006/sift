@@ -16,7 +16,7 @@ STATE, API = f"{T}/state", f"{T}/api.log"
 conf = {
     "flac_src": f"{DATA}/music-flac", "mp3_root": f"{MUSIC}/MP3", "flac_dest": f"{MUSIC}/FLAC",
     "bins": {MUSIC: f"{MUSIC}/Sift-bin", DATA: f"{DATA}/Sift-bin"},
-    "migrated": f"{T}/migrated.json", "returned": f"{T}/returned.json",
+    "migrated": f"{T}/migrated.json", "returned": f"{T}/returned.json", "denylist": f"{T}/failed_imports.json",
     "damaged": f"{T}/damaged.json",
     "check_mounts": False,                       # sandbox folders are not mount points
     "ntfs_bins": [DATA],
@@ -1574,6 +1574,7 @@ except SystemExit:
     refused = True
 check(refused, "an album already on the wanted list is refused")
 json.dump({"88": {"mbid": "mb-new", "artist": "Fresh Face", "album": "New One"}}, open(S.CONF["returned"], "w"))
+json.dump({"88": {"album_id": 88, "failed_at": "2026-12-01"}, "5": {"album_id": 5}}, open(S.CONF["denylist"], "w"))
 calls.clear()
 S.want_add(sid, 0)
 entry = load(f"{STATE}/bin.json")["entries"][-1]
@@ -1582,14 +1583,34 @@ check(any(c[1] == "POST" and c[2] == "/album" and c[3]["foreignAlbumId"] == "mb-
       and ("flac", "PUT", "/album/monitor", {"albumIds": [88], "monitored": True}) in calls,
       "adding a new album puts it in Lidarr-FLAC, monitors its artist (or Lidarr won't list it as missing) and the album")
 check(entry["decision"] == "want" and entry["album_id"] == 88 and "88" not in load(S.CONF["returned"])
-      and "88" in load(S.CONF["wanted"]), "it is a bin entry, off the returned ledger and on wanted.json")
+      and list(load(S.CONF["denylist"])) == ["5"] and "88" in load(S.CONF["wanted"]),
+      "it is a bin entry, off the returned ledger and Soularr's failed-import denylist, and on wanted.json")
 S.lidarr = real_lidarr
 open(API, "w").close()
 r = sift("undo", entry["id"])
 calls = [json.loads(l) for l in open(API)]
 check(r.returncode == 0 and ["flac", "PUT", "/album/monitor", {"albumIds": [88], "monitored": False}] in calls
-      and load(S.CONF["returned"])["88"]["mbid"] == "mb-new" and "88" not in load(S.CONF["wanted"]),
-      "and Undo puts monitoring back as it was, and the returned ledger entry")
+      and load(S.CONF["returned"])["88"]["mbid"] == "mb-new" and load(S.CONF["denylist"])["88"]["failed_at"] == "2026-12-01"
+      and "88" not in load(S.CONF["wanted"]), "and Undo puts monitoring back as it was, and both ledger entries")
+
+print("trying again for an album Soularr skips")
+S.lidarr = wanter
+json.dump({"77": {"album_id": 77}}, open(S.CONF["denylist"], "w"))
+S.scan_wanted()
+check(load(f"{STATE}/soularr-wanted.json")["items"][0]["skipped"], "the wanted list marks an album on Soularr's denylist")
+check(S.want_search("far away")[1]["wanted"] is False, "and a search offers it again, rather than saying it is already wanted")
+try:
+    S.want_retry(78); refused = False
+except SystemExit:
+    refused = True
+check(refused, "Try again refuses an album that isn't skipped")
+S.want_retry(77)
+entry = load(f"{STATE}/bin.json")["entries"][-1]
+check(entry["decision"] == "retry" and load(S.CONF["denylist"]) == {} and "77" in load(S.CONF["wanted"]),
+      "Try again takes it off the denylist, keeps it monitored and protected from maintenance, as a bin entry")
+S.lidarr = real_lidarr
+r = sift("undo", entry["id"])
+check(r.returncode == 0 and load(S.CONF["denylist"]) == {"77": {"album_id": 77}}, "and Undo puts it back on the denylist")
 
 shutil.rmtree(T)
 print(f"\n{'all passed' if not failures else f'{failures} FAILED'}")

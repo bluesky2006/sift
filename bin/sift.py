@@ -15,6 +15,7 @@
     sift.py downloads                  list slskd's hand-made downloads, write downloads.json
     sift.py want-search TERMS          look an album up on MusicBrainz via Lidarr-FLAC, write want-search.json
     sift.py want-add SEARCH N          put result N of that search on Soularr's wanted list (Undo unmonitors)
+    sift.py want-retry ID              take a wanted album off Soularr's failed-import denylist (Undo puts it back)
     sift.py unwant ID                  take a Lidarr-FLAC album off Soularr's wanted list (unmonitor; Undo re-monitors)
     sift.py download ID ACTION         import | import-anyway | add | keep | keep-find | bin | release N, for a listed download
     sift.py fetch-cover INST ALBUM     shell only: put a cover.jpg beside an imported album that has none
@@ -77,6 +78,9 @@ CONF = {
     "flac_db": fm.FLAC_DB, "mp3_db": fm.MP3_DB,
     "transfers_db": "file:/DATA/AppData/slskd/data/transfers.db?mode=ro",
     "soularr_config": "/DATA/AppData/soularr/config.ini",
+    # Soularr's failed-import denylist (failed_import_denylist = True): an album downloaded but
+    # not imported is listed here by Lidarr-FLAC id and never searched for again
+    "denylist": "/DATA/AppData/soularr/failed_imports.json",
     "jot_url": "http://127.0.0.1:8300/api/jot", "jot_auth": os.path.expanduser("~/jot/auth.json"),
 }
 if os.environ.get("SIFT_CONF"):                    # the test suite's sandbox
@@ -2079,7 +2083,7 @@ def watch(item, on):
 
 DECISION_NAMES = {"keep_flac": "Keep FLAC", "keep_mp3": "Keep MP3", "refetch": "Get a better FLAC",
                   "bin_album": "Put in the bin", "dismiss": "Looks fine",
-                  "unwant": "No longer wanted", "want": "Wanted"}
+                  "unwant": "No longer wanted", "want": "Wanted", "retry": "Tried again"}
 
 
 def decision_name(d):
@@ -2260,7 +2264,7 @@ def undo(entry_id):
         remember("undone", {**summary(entry), "undone": now()})
         rescan("flac"), rescan("mp3")
         refresh_queue()
-        if entry["decision"] in ("unwant", "want"):
+        if entry["decision"] in ("unwant", "want", "retry"):
             try:
                 scan_wanted()                     # back on the Wanted tab straight away
             except Exception as e:
@@ -2672,6 +2676,9 @@ def scan_wanted():
             os.replace(out + ".tmp", out)
             shrink(out)
         i["cover"] = bool(data)
+    deny = load_record(CONF["denylist"], {})
+    for i in items:
+        i["skipped"] = str(i["id"]) in deny
     items.sort(key=lambda i: (i["artist"].casefold(), i["title"].casefold()))
     fm.save_json(SOULARR_WANTED, {"checked": now(), "items": items})
     return items
@@ -2701,7 +2708,7 @@ def want_search(term):
     does), kept in want-search.json so the app can pick one by its number in the list."""
     hits = lidarr("flac", "/album/lookup?term=" + urllib.parse.quote(term))
     hits = [h for h in hits if isinstance(h, dict) and h.get("foreignAlbumId")] if isinstance(hits, list) else []
-    wanted = {i["id"] for i in fm.load_json(SOULARR_WANTED, {}).get("items", [])}
+    wanted = {i["id"] for i in fm.load_json(SOULARR_WANTED, {}).get("items", []) if not i.get("skipped")}
     items = [{"artist": (h.get("artist") or {}).get("artistName") or "", "title": h.get("title") or "",
               "year": (h.get("releaseDate") or "")[:4], "type": h.get("albumType") or "",
               "more": ", ".join(t if isinstance(t, str) else t.get("name", "") for t in h.get("secondaryTypes") or []),
@@ -2709,6 +2716,34 @@ def want_search(term):
               "_mbid": h["foreignAlbumId"]} for h in hits[:25]]
     fm.save_json(WANT_SEARCH, {"id": int(time.time() * 1000), "items": items})
     return items
+
+
+def want_album(decision, item):
+    """Monitored in Lidarr-FLAC and taken off both lists that make Soularr pass an album over:
+    Sift's returned ledger and Soularr's failed-import denylist. Undo puts all three back.
+    shortcut: Soularr may rewrite its denylist from a copy read before this, if one of its
+    runs is under way and another import fails; then Try again on the Wanted tab again."""
+    en = Entry(decision, item)
+    k = str(item["id"])
+    en.ledger("returned", k, None)
+    if k in load_record(CONF["denylist"], {}):
+        en.ledger("denylist", k, None)
+    en.monitor("flac", item["id"], True)
+    save_entry(en.d)
+    log(f"{decision_name(decision).lower()}: {item['artist']} — {item['title']} (Lidarr-FLAC album {item['id']})")
+
+
+def want_retry(album_id):
+    """Try again for a wanted album Soularr skips since its download failed to import."""
+    with Lock():
+        item = next((i for i in fm.load_json(SOULARR_WANTED, {}).get("items", []) if i["id"] == album_id), None)
+        if not item or not item.get("skipped"):
+            raise SystemExit("that album isn't one Soularr skips; press Check now")
+        want_album("retry", item)
+    try:
+        scan_wanted()
+    except Exception as e:
+        log(f"WARNING: Soularr's wanted list not read ({e})")
 
 
 def want_add(search_id, n):
@@ -2721,13 +2756,9 @@ def want_add(search_id, n):
             raise SystemExit("that search has been replaced by another: search again")
         item = s["items"][n]
         album = flac_album(item["_mbid"])
-        if any(i["id"] == album for i in fm.load_json(SOULARR_WANTED, {}).get("items", [])):
+        if any(i["id"] == album and not i.get("skipped") for i in fm.load_json(SOULARR_WANTED, {}).get("items", [])):
             raise SystemExit("that album is already on the wanted list")
-        en = Entry("want", {"id": album, "artist": item["artist"], "title": item["title"]})
-        en.ledger("returned", str(album), None)
-        en.monitor("flac", album, True)
-        save_entry(en.d)
-        log(f"wanted: {item['artist']} — {item['title']} (Lidarr-FLAC album {album})")
+        want_album("want", {"id": album, "artist": item["artist"], "title": item["title"]})
     try:
         scan_wanted()                             # on the Wanted tab straight away
     except Exception as e:
@@ -2981,6 +3012,8 @@ def download_keep(item, find=False):
     en.move(item["_dir"], dest)
     if album:
         en.ledger("returned", str(album), None)   # or Soularr would pass it over
+        if str(album) in load_record(CONF["denylist"], {}):
+            en.ledger("denylist", str(album), None)
         en.monitor("flac", album, True)
     save_entry(en.d)
     log(f"download kept as is: {item['name']} -> {dest}" + (f", FLAC wanted (Lidarr-FLAC album {album})" if album else ""))
@@ -3429,6 +3462,8 @@ def main():
             want_search(a[1].strip())
         elif len(a) == 3 and a[0] == "want-add" and a[1].isdigit() and a[2].isdigit():
             want_add(int(a[1]), int(a[2]))
+        elif len(a) == 2 and a[0] == "want-retry" and a[1].isdigit():
+            want_retry(int(a[1]))
         elif len(a) == 2 and a[0] == "unwant" and a[1].isdigit():
             unwant(int(a[1]))
         elif a == ["downloads"]:

@@ -531,7 +531,7 @@ async function handle(req, res) {
     const art = await artworkList();
     const w = await readState('soularr-wanted.json', { items: [] });
     return json(res, 200, {
-      wanted: w.items.map((i) => ({ id: i.id, artist: i.artist, title: i.title, year: i.year, type: i.type, cover: !!i.cover })), wanted_checked: w.checked,
+      wanted: w.items.map((i) => ({ id: i.id, artist: i.artist, title: i.title, year: i.year, type: i.type, cover: !!i.cover, skipped: !!i.skipped })), wanted_checked: w.checked,
       built: q.built, checked: q.checked, previous_check: q.previous_check, suspect_hz: q.suspect_hz, items, downloads, downloads_checked: d.checked,
       artwork: art.items, artwork_checked: art.checked, artwork_job: artwork.jobView(),
       bin: b.entries.map((e) => ({ id: e.id, at: e.at, decision: e.decision, label: e.label, bytes: e.bytes || 0 }))
@@ -757,6 +757,16 @@ async function handle(req, res) {
       if (!item) return json(res, 400, { error: 'That search has been replaced by another. Search again.' });
       audit({ event: 'want', search: s.id, n, label: `${item.artist} — ${item.title}` });
       const j = startJob('want_add', ['want-add', String(s.id), String(n)], `Wanted: ${item.artist} — ${item.title}`);
+      return j ? json(res, 202, { job: j.id }) : busy();
+    }
+    if (p === '/api/want/retry') {
+      // a wanted album Soularr skips since its download failed to import: the id must be one the engine listed so
+      const id = Number(body.id);
+      const w = await readState('soularr-wanted.json', { items: [] });
+      const item = Number.isInteger(id) && w.items.find((i) => i.id === id && i.skipped);
+      if (!item) return json(res, 400, { error: "Soularr isn't skipping that album any more." });
+      audit({ event: 'want-retry', id, label: `${item.artist} — ${item.title}` });
+      const j = startJob('want_retry', ['want-retry', String(id)], `Try again: ${item.artist} — ${item.title}`);
       return j ? json(res, 202, { job: j.id }) : busy();
     }
     if (p === '/api/unwant') {

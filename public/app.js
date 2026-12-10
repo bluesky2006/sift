@@ -31,7 +31,7 @@ const QUEUES = [
   ['arriving', 'Arriving', 'Imported in the last few hours; checked once Soularr has finished with them.'],
   ['downloads', 'Downloads', "Folders downloaded by hand in slskd. Soularr only imports what it fetched itself, so these wait here until you import them. "
     + 'Import asks Lidarr to move and rename the whole folder into the library in one go; the album then arrives in the queue like any other.'],
-  ['wanted', 'Still wanted', "Albums Soularr is still looking for: Lidarr-FLAC's wanted list, read at each check. Remove one to stop Soularr looking for it; you can undo that from the bin."],
+  ['wanted', 'Still wanted', "Albums Soularr is still looking for: Lidarr-FLAC's wanted list, read at each check. Remove one to stop Soularr looking for it. One whose download failed to import is skipped by Soularr until you press Try again. You can undo either from the bin."],
 ];
 // queues whose albums need a careful look: their pass's verdict is tinted with the alert colour
 const ATTENTION = new Set(['suspect', 'different', 'lineup', 'damaged', 'look', 'health']);
@@ -346,7 +346,8 @@ async function followJob() {
           download_add: 'Added to Lidarr, unmonitored, and the folder checked against it again.', download_release: 'Release changed, and the folder checked again.',
           download_keep: 'Kept, in the Roon library. You can undo this from the bin.', download_keep_find: 'Kept. Soularr will look for a FLAC. You can undo this from the bin.', download_bin: 'The download is in the bin.',
           unwant: 'Soularr will stop looking for it. You can undo this from the bin.',
-          want_add: 'Soularr will look for it. You can undo this from the bin.' }[job.kind];
+          want_add: 'Soularr will look for it. You can undo this from the bin.',
+          want_retry: 'Soularr will look for it again. You can undo this from the bin.' }[job.kind];
         if (note) toast(note, /bin/.test(note) && job.kind !== 'empty-bin' ? openBin : null);
       } else if (inline) {
         toast('The check failed. History has the error.');
@@ -405,9 +406,11 @@ function row(i) {
     // nothing to open: Soularr is still looking for it, unless you take it off the list
     if (i.type) badges.push(`<span class="badge">${esc(i.type)}</span>`);
     if (i.year) badges.push(`<span class="badge">${esc(i.year)}</span>`);
+    if (i.skipped) badges.push('<span class="badge warn" title="Soularr downloaded it once but Lidarr would not import it, so it never searches for it again">Skipped after a failed import</span>');
     return `<div class="row">${i.cover ? `<img class="thumb" src="/api/cover/w${i.id}" alt="" loading="lazy">` : '<span class="thumb none"></span>'}
       <span class="rtext"><span class="rtitle">${esc(i.artist)} — ${esc(i.title)}</span>
       <span class="badges">${badges.join('')}</span></span>
+      ${i.skipped ? `<button class="small" data-retry="${i.id}" aria-label="Try again for ${esc(i.artist)} — ${esc(i.title)}">${ic('refresh')}<span class="lbl">Try again</span></button>` : ''}
       <button class="ghost small" data-unwant="${i.id}" aria-label="Stop looking for ${esc(i.artist)} — ${esc(i.title)}" title="Stop looking for it">${ic('x')}<span class="lbl">Remove</span></button></div>`;
   }
   if (i.download) {
@@ -546,6 +549,14 @@ function renderList() {
   }
   view.querySelectorAll('[data-approve]').forEach((c) => {
     c.onchange = () => { const id = Number(c.dataset.approve); if (c.checked) unticked.delete(id); else unticked.add(id); renderApproveButton(); };
+  });
+  view.querySelectorAll('[data-retry]').forEach((b) => {
+    b.onclick = async () => {
+      const w = state.wanted.find((i) => i.id === Number(b.dataset.retry));
+      if (!w || !await ask({ title: 'Try again for this album?', ok: 'Try again',
+        body: `A download of ${w.artist} — ${w.title} failed to import, so Soularr stopped looking for it. Trying again takes it off Soularr's list of failed imports. You can undo this from the bin.` })) return;
+      run('/api/want/retry', { id: w.id });
+    };
   });
   view.querySelectorAll('[data-unwant]').forEach((b) => {
     b.onclick = async () => {
@@ -1737,7 +1748,7 @@ $('seek').onchange = () => { active.currentTime = Number($('seek').value); seeki
 
 const DECIDED = { keep_flac: 'Kept FLAC', keep_mp3: 'Kept MP3', refetch: 'Refetched', bin_album: 'Album put in the bin',
   check: 'Check for new arrivals', adopted: 'Added from the shell', bin_track: 'Track put in the bin', reorder: 'FLAC tracks renumbered', block_user: 'Soulseek user blocked',
-  strip_id3: 'ID3v1 tags cut off', art: 'Artwork written into the files', bin_download: 'Download put in the bin', import_download: 'Download imported by Lidarr (the folder left behind)', sleeve_file: 'Filed for Sleeve (Send to Soulseek)', cover: 'Cover fetched from the shell', want: 'Put on the wanted list (monitored in Lidarr-FLAC)', unwant: 'Taken off the wanted list (unmonitored in Lidarr-FLAC)' };
+  strip_id3: 'ID3v1 tags cut off', art: 'Artwork written into the files', bin_download: 'Download put in the bin', import_download: 'Download imported by Lidarr (the folder left behind)', sleeve_file: 'Filed for Sleeve (Send to Soulseek)', cover: 'Cover fetched from the shell', want: 'Put on the wanted list (monitored in Lidarr-FLAC)', retry: "Tried again (off Soularr's failed imports)", unwant: 'Taken off the wanted list (unmonitored in Lidarr-FLAC)' };
 
 function renderBin() {
   document.title = 'Bin · Sift';
@@ -1842,7 +1853,7 @@ const DECIDED_MANY = { 'apply-staged': 'Approve', check: 'Check', undo: 'Undo', 
   pair: 'Pair tracks', unpair: 'Forget a pair', one_album: 'One album', watch_on: 'Watch for a better copy',
   watch_off: 'Stop watching', dismiss: 'Looks fine', downloads: 'List downloads', download_import: 'Import download',
   download_import_anyway: 'Import download anyway', download_add: 'Add to Lidarr', download_release: 'Change release', download_keep: 'Keep download as is', download_bin: 'Download put in the bin', download_keep_find: 'Keep download and find a FLAC', 'art-many': 'Artwork for several albums',
-  unwant: 'No longer wanted', want_add: 'Add an album to the wanted list' };
+  unwant: 'No longer wanted', want_add: 'Add an album to the wanted list', want_retry: 'Try again for a wanted album' };
 
 async function renderHistory() {
   document.title = 'History · Sift';

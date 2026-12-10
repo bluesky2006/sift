@@ -339,6 +339,7 @@ try {
   check(stdl.wanted.length === 1 && stdl.wanted[0].title === 'Still Out There' && !JSON.stringify(stdl.wanted).includes('/secret'),
     "state lists Soularr's wanted albums, and only their names");
   check((await req('/api/unwant', { method: 'POST', body: { id: 99 }, csrf })).status === 400, 'unwant refuses an album not on the wanted list');
+  check((await req('/api/want/retry', { method: 'POST', body: { id: 4242 }, csrf })).status === 400, 'Try again refuses an album Soularr is not skipping');
   check((await req('/api/cover/w4242/../../auth')).status === 404, "a wanted album's cover can't reach outside covers");
   fs.writeFileSync(path.join(STATE, 'want-search.json'), JSON.stringify({ id: 1765000000000, items: [
     { artist: 'Fresh Face', title: 'New One', year: '2019', type: 'Album', more: '', note: '', wanted: false, _mbid: 'mb-secret' }] }));
