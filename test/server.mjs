@@ -50,6 +50,8 @@ fs.writeFileSync(path.join(STATE, 'queue.json'), JSON.stringify({
     _do: { kind: 'dupe' }, _files: { flac: [path.join(MUSIC, 'Art/Alb/01.flac'), '/secret/elsewhere/b.flac'], mp3: [path.join(MUSIC, 'Art/Alb/a.mp3')] },
   }],
 }));
+fs.writeFileSync(path.join(STATE, 'soularr-wanted.json'), JSON.stringify({ checked: new Date().toISOString(),
+  items: [{ id: 4242, artist: 'Wanted One', title: 'Still Out There', year: '1999', type: 'EP', cover: true, _pic: '/secret' }] }));
 fs.writeFileSync(path.join(STATE, 'downloads.json'), JSON.stringify({ checked: new Date().toISOString(), items: [{
   id: 700000001, name: 'Fresh', artist: 'Someone', title: 'Found It', kind: 'flac', inst: 'flac', busy: false, cover: false,
   blocked: 'Lidarr-FLAC advises against it: Has missing tracks', allowed: ['import_anyway', 'release', 'bin', 'keep', 'keep_find'], force_ok: true, damaged: 0,
@@ -334,6 +336,10 @@ try {
   check(stdl.downloads.length === 1 && stdl.downloads[0].id === 700000001 && stdl.downloads[0].n === 2 && stdl.downloads[0].source.user === 'seeder'
     && !JSON.stringify(stdl.downloads).includes('/secret') && !JSON.stringify(stdl.downloads).includes(MUSIC) && !JSON.stringify(stdl.downloads).includes('_dir'),
     'state lists each download without paths');
+  check(stdl.wanted.length === 1 && stdl.wanted[0].title === 'Still Out There' && !JSON.stringify(stdl.wanted).includes('/secret'),
+    "state lists Soularr's wanted albums, and only their names");
+  check((await req('/api/unwant', { method: 'POST', body: { id: 99 }, csrf })).status === 400, 'unwant refuses an album not on the wanted list');
+  check((await req('/api/cover/w4242/../../auth')).status === 404, "a wanted album's cover can't reach outside covers");
   const dl = await (await req('/api/download/700000001')).json();
   check(!JSON.stringify(dl).includes('/secret') && !JSON.stringify(dl).includes(MUSIC) && dl.paths[0] === 'Alb/01.flac' && dl.paths[1] === null,
     `a download shows each file inside its folder, and nothing for one outside it (${JSON.stringify(dl.paths)})`);

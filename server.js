@@ -529,7 +529,9 @@ async function handle(req, res) {
       lidarr: i.lidarr && !i.lidarr.error ? { artist: i.lidarr.artist, title: i.lidarr.title } : null,
     }));
     const art = await artworkList();
+    const w = await readState('soularr-wanted.json', { items: [] });
     return json(res, 200, {
+      wanted: w.items.map((i) => ({ id: i.id, artist: i.artist, title: i.title, year: i.year, type: i.type, cover: !!i.cover })), wanted_checked: w.checked,
       built: q.built, checked: q.checked, previous_check: q.previous_check, suspect_hz: q.suspect_hz, items, downloads, downloads_checked: d.checked,
       artwork: art.items, artwork_checked: art.checked, artwork_job: artwork.jobView(),
       bin: b.entries.map((e) => ({ id: e.id, at: e.at, decision: e.decision, label: e.label, bytes: e.bytes || 0 }))
@@ -609,9 +611,10 @@ async function handle(req, res) {
     } catch { return send(res, 404, 'not found'); }
   }
 
-  if ((m = /^\/api\/cover\/(\d+)(?:\/(flac|mp3))?$/.exec(p)) && req.method === 'GET') {
+  // w<id> is a Wanted album's cover, by its Lidarr-FLAC id
+  if ((m = /^\/api\/cover\/(w?\d+)(?:\/(flac|mp3))?$/.exec(p)) && req.method === 'GET') {
     try {
-      const file = path.join(STATE, 'covers', `${Number(m[1])}${m[2] ? `-${m[2]}` : ''}.jpg`);
+      const file = path.join(STATE, 'covers', `${m[1]}${m[2] ? `-${m[2]}` : ''}.jpg`);
       const etag = etagOf(await fsp.stat(file));
       if (notModified(req, res, etag)) return;
       return send(res, 200, await fsp.readFile(file), { 'Content-Type': 'image/jpeg', 'Cache-Control': REVALIDATE, ETag: etag });
@@ -735,6 +738,16 @@ async function handle(req, res) {
       const label = `${item.artist} — ${item.title}`;
       audit({ event: 'track', id, tool: body.tool, label });
       const j = startJob(body.tool, args, label);
+      return j ? json(res, 202, { job: j.id }) : busy();
+    }
+    if (p === '/api/unwant') {
+      // take an album off Soularr's wanted list: the id must be one the engine listed
+      const id = Number(body.id);
+      const w = await readState('soularr-wanted.json', { items: [] });
+      const item = Number.isInteger(id) && w.items.find((i) => i.id === id);
+      if (!item) return json(res, 400, { error: "That album isn't on the wanted list any more." });
+      audit({ event: 'unwant', id, label: `${item.artist} — ${item.title}` });
+      const j = startJob('unwant', ['unwant', String(id)], `No longer wanted: ${item.artist} — ${item.title}`);
       return j ? json(res, 202, { job: j.id }) : busy();
     }
     if (p === '/api/block') {

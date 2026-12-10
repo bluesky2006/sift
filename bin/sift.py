@@ -13,6 +13,7 @@
     sift.py strip-id3 [FOLDER...]      cut ID3v1 tags off the end of intact library FLACs (undo in the bin)
     sift.py adopt PATH LABEL           shell only: put an existing folder in the bin
     sift.py downloads                  list slskd's hand-made downloads, write downloads.json
+    sift.py unwant ID                  take a Lidarr-FLAC album off Soularr's wanted list (unmonitor; Undo re-monitors)
     sift.py download ID ACTION         import | import-anyway | add | keep | keep-find | bin | release N, for a listed download
     sift.py fetch-cover INST ALBUM     shell only: put a cover.jpg beside an imported album that has none
     sift.py art ID FILE                write a picture the app saved under state/uploads into the album's files
@@ -1176,6 +1177,10 @@ def check():
     except Exception as e:
         log(f"WARNING: downloads not listed ({e})")
     try:
+        scan_wanted()
+    except Exception as e:
+        log(f"WARNING: Soularr's wanted list not read ({e})")
+    try:
         with Lock():
             scan_artwork()
     except Exception as e:
@@ -2071,7 +2076,8 @@ def watch(item, on):
 
 
 DECISION_NAMES = {"keep_flac": "Keep FLAC", "keep_mp3": "Keep MP3", "refetch": "Get a better FLAC",
-                  "bin_album": "Put in the bin", "dismiss": "Looks fine"}
+                  "bin_album": "Put in the bin", "dismiss": "Looks fine",
+                  "unwant": "No longer wanted"}
 
 
 def decision_name(d):
@@ -2252,6 +2258,11 @@ def undo(entry_id):
         remember("undone", {**summary(entry), "undone": now()})
         rescan("flac"), rescan("mp3")
         refresh_queue()
+        if entry["decision"] == "unwant":
+            try:
+                scan_wanted()                     # back on the Wanted tab straight away
+            except Exception as e:
+                log(f"WARNING: Soularr's wanted list not read ({e})")
         if entry["decision"] == "art":
             try:
                 scan_artwork()                    # a library album may be missing its artwork again
@@ -2624,6 +2635,60 @@ def scan_downloads():
         i["first_seen"] = old.get(str(i["id"])) or i["first_seen"]
     fm.save_json(DOWNLOADS, {"checked": now(), "items": items})
     return items
+
+
+SOULARR_WANTED = os.path.join(STATE, "soularr-wanted.json")
+
+
+def scan_wanted():
+    """What Soularr is still looking for: Lidarr-FLAC's monitored missing albums (its
+    search_source). Written as soularr-wanted.json for the Wanted tab, with a small cover
+    for each, fetched once: Lidarr's copy of the picture, else the Cover Art Archive's."""
+    old = {i.get("id"): i for i in fm.load_json(SOULARR_WANTED, {}).get("items", [])}
+    items, page = [], 1
+    while True:
+        r = lidarr("flac", f"/wanted/missing?page={page}&pageSize=500&monitored=true&includeArtist=true")
+        items += [{"id": a["id"], "artist": a["artist"]["artistName"], "title": a["title"],
+                   "year": (a.get("releaseDate") or "")[:4], "type": a.get("albumType") or "",
+                   "_mbid": a.get("foreignAlbumId"),
+                   "_pic": next((im.get("remoteUrl") for im in a.get("images") or [] if im.get("coverType") == "cover"), None)}
+                  for a in r["records"]]
+        if page * 500 >= r["totalRecords"]:
+            break
+        page += 1
+    os.makedirs(COVERS, exist_ok=True)
+    for i in items:
+        out = os.path.join(COVERS, f"w{i['id']}.jpg")
+        if os.path.exists(out) or i["id"] in old and not old[i["id"]].get("cover"):
+            i["cover"] = os.path.exists(out)      # a cover that wasn't found isn't asked for again
+            continue
+        data = (i["_pic"] and fetch_bytes(i["_pic"])) or (i["_mbid"] and fetch_bytes(
+            f"https://coverartarchive.org/release-group/{i['_mbid']}/front-250", {"User-Agent": "sift/1 (roon)"}))
+        if data:
+            with open(out + ".tmp", "wb") as f:
+                f.write(data)
+            os.replace(out + ".tmp", out)
+            shrink(out)
+        i["cover"] = bool(data)
+    items.sort(key=lambda i: (i["artist"].casefold(), i["title"].casefold()))
+    fm.save_json(SOULARR_WANTED, {"checked": now(), "items": items})
+    return items
+
+
+def unwant(album_id):
+    """Take an album off Soularr's wanted list: unmonitored in Lidarr-FLAC, as a bin entry
+    whose Undo monitors it again."""
+    with Lock():
+        item = next((i for i in fm.load_json(SOULARR_WANTED, {}).get("items", []) if i["id"] == album_id), None)
+        if not item:
+            raise SystemExit("that album isn't on the wanted list; press Check now")
+        en = Entry("unwant", item)
+        en.monitor("flac", album_id, False)
+        save_entry(en.d)
+        w = fm.load_json(SOULARR_WANTED, {})
+        w["items"] = [i for i in w["items"] if i["id"] != album_id]
+        fm.save_json(SOULARR_WANTED, w)
+        log(f"no longer wanted: {item['artist']} — {item['title']} (Lidarr-FLAC album {album_id})")
 
 
 def find_download(item_id):
@@ -3303,6 +3368,8 @@ def main():
             track_tool(int(a[1]), a[0], a[2:])
         elif len(a) == 3 and a[0] == "adopt":
             adopt(a[1], a[2])
+        elif len(a) == 2 and a[0] == "unwant" and a[1].isdigit():
+            unwant(int(a[1]))
         elif a == ["downloads"]:
             scan_downloads()
         elif len(a) == 3 and a[0] == "art" and a[1].isdigit():

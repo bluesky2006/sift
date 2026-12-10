@@ -81,6 +81,8 @@ fs.writeFileSync(path.join(STATE, 'artwork.json'), JSON.stringify({ checked: new
 fs.mkdirSync(path.join(STATE, 'artwork/cand'), { recursive: true });
 execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=orange:s=64x64', '-frames:v', '1', path.join(STATE, 'artwork/cand', `${'a'.repeat(40)}.jpg`)]);
 execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=teal:s=64x64', '-frames:v', '1', path.join(STATE, 'artwork/cand', `${'b'.repeat(40)}.jpg`)]);
+fs.mkdirSync(path.join(STATE, 'covers'), { recursive: true });
+fs.copyFileSync(path.join(STATE, 'artwork/cand', `${'a'.repeat(40)}.jpg`), path.join(STATE, 'covers', 'w4242.jpg'));
 fs.writeFileSync(path.join(STATE, 'artwork/found.json'), JSON.stringify({ albums: { [ART]: {
   found: new Date().toISOString(), state: 'suggested', pick: 0, small: 1,
   cands: [{ key: 'a'.repeat(40), ext: 'jpg', w: 1200, h: 1200, source: 'Cover Art Archive', album: 'One', artist: 'Bare', sure: true, same: true },
@@ -88,6 +90,8 @@ fs.writeFileSync(path.join(STATE, 'artwork/found.json'), JSON.stringify({ albums
   // queue album 2's search, from its Find artwork online
   q2: { found: new Date().toISOString(), state: 'suggested', pick: 0, small: 0,
     cands: [{ key: 'b'.repeat(40), ext: 'jpg', w: 1400, h: 1400, source: 'Deezer', album: 'Fine', artist: 'Other', sure: false, same: true }] } } }));
+fs.writeFileSync(path.join(STATE, 'soularr-wanted.json'), JSON.stringify({ checked: new Date().toISOString(),
+  items: [{ id: 4242, artist: 'Wanted One', title: 'Still Out There', year: '1999', type: 'EP', cover: true }] }));
 fs.writeFileSync(path.join(STATE, 'downloads.json'), JSON.stringify({ checked: new Date().toISOString(), items: [{
   id: 700000001, name: 'Found It Folder', artist: 'Someone', title: 'Found It', kind: 'flac', inst: 'flac', busy: false, cover: false,
   blocked: "Lidarr-FLAC doesn't know this album: add it first", allowed: ['add', 'bin'], force_ok: false, damaged: 0, date: '2020',
@@ -139,7 +143,7 @@ try {
   check(await page.locator('#q-ready a.row').count() === 2
     && (await page.locator('#q-ready .badge.warn').textContent()) === 'No MP3 to replace',
     'a ready album with no MP3 to replace says so, and Stage all counts only the other one');
-  check((await page.locator('.jump [role=tab]').allTextContents()).join('|') === 'Ready 2|Suspect FLAC 1|Different or unconfirmed 2|Health 1|Artwork 2|Downloads 1', 'queue tabs with counts');
+  check((await page.locator('.jump [role=tab]').allTextContents()).join('|') === 'Ready 2|Suspect FLAC 1|Different or unconfirmed 2|Health 1|Artwork 2|Downloads 1|Wanted 1', 'queue tabs with counts');
   check(await page.locator('section.queue').count() === 1 && await page.locator('#q-ready').count() === 1, 'only the Ready tab shows at first');
   await page.click('[data-tab="suspect"]');
   check((await page.locator('#q-suspect .badge.bad').textContent()) === 'FLAC stops at 16.0 kHz', 'a tab shows its queue; a suspect album shows where its FLAC stops');
@@ -184,7 +188,7 @@ try {
   await page.waitForSelector('[data-tab="staged"]');
   check(!calls().some((c) => /resolve|apply-staged/.test(c)), 'a decision on the selection is staged, and nothing runs');
   check(await page.locator('#selbar').isHidden() && await page.locator('input.pick').count() === 0, 'and Select mode ends');
-  check((await page.locator('.jump [role=tab]').allTextContents()).join('|') === 'Staged 2|Ready 1|Different or unconfirmed 2|Health 1|Artwork 2|Downloads 1',
+  check((await page.locator('.jump [role=tab]').allTextContents()).join('|') === 'Staged 2|Ready 1|Different or unconfirmed 2|Health 1|Artwork 2|Downloads 1|Wanted 1',
     'the staged albums leave their queues for a Staged tab');
 
   console.log('staged');
@@ -733,9 +737,19 @@ try {
   await page.waitForSelector('#tartweb');
   check((await page.locator('#tartweb').getAttribute('href')) === '#/art/d700000001', 'a download offers it too');
 
-  console.log('missing artwork');
+  console.log('still wanted');
   await page.goto(BASE + '/app#/');
   await page.reload();
+  await page.click('[data-tab="wanted"]');
+  await page.waitForSelector('#q-wanted');
+  check((await page.locator('#q-wanted .rtitle').textContent()) === 'Wanted One — Still Out There'
+    && await page.locator('#q-wanted a.row').count() === 0, "the Still wanted tab lists Soularr's albums, with nothing to open");
+  check(await page.locator('#q-wanted img[src="/api/cover/w4242"]').count() === 1, 'with its cover');
+  await page.click('[data-unwant="4242"]');
+  check((await page.locator('#dtitle').textContent()) === 'Stop looking for this album?', 'Remove asks first');
+  await page.keyboard.press('Escape');
+
+  console.log('missing artwork');
   await page.click('[data-tab="artwork"]');
   await page.waitForSelector('#q-artwork');
   check((await page.locator('#q-artwork .row').count()) === 2 && await page.locator(`#q-artwork img[src="/api/artwork/${ART}/pic/0"]`).count() === 1,

@@ -1519,6 +1519,23 @@ r = sift("undo", entry["id"])
 check(r.returncode == 0 and not os.path.exists(f"{MUSIC}/FLAC/{artist_dir}/Honest_ Labour") and os.path.isfile(f"{DL}/Sleeve Grab/01.flac"), "and Undo takes it out of the library, back to the downloads")
 S.SLEEVE_ENTRIES = "/nonexistent/entries.json"
 
+print("taking an album off Soularr's wanted list")
+json.dump({"checked": "x", "items": [{"id": 77, "artist": "Far", "title": "Away", "year": "2001", "type": "Album", "cover": False}]},
+          open(f"{STATE}/soularr-wanted.json", "w"))
+open(API, "w").close()
+check(sift("unwant", "78", ok=False).returncode != 0, "unwant refuses an album that isn't on the list")
+r = sift("unwant", "77")
+calls = [json.loads(l) for l in open(API)]
+entry = load(f"{STATE}/bin.json")["entries"][-1]
+check(r.returncode == 0 and ["flac", "PUT", "/album/monitor", {"albumIds": [77], "monitored": False}] in calls
+      and entry["decision"] == "unwant" and entry["album_id"] == 77
+      and load(f"{STATE}/soularr-wanted.json")["items"] == [], "unwant unmonitors it, records it in the bin and drops it from the list")
+open(API, "w").close()
+r = sift("undo", entry["id"])
+calls = [json.loads(l) for l in open(API)]
+check(r.returncode == 0 and ["flac", "PUT", "/album/monitor", {"albumIds": [77], "monitored": True}] in calls,
+      "and Undo monitors it again")
+
 shutil.rmtree(T)
 print(f"\n{'all passed' if not failures else f'{failures} FAILED'}")
 sys.exit(1 if failures else 0)

@@ -31,10 +31,11 @@ const QUEUES = [
   ['arriving', 'Arriving', 'Imported in the last few hours; checked once Soularr has finished with them.'],
   ['downloads', 'Downloads', "Folders downloaded by hand in slskd. Soularr only imports what it fetched itself, so these wait here until you import them. "
     + 'Import asks Lidarr to move and rename the whole folder into the library in one go; the album then arrives in the queue like any other.'],
+  ['wanted', 'Still wanted', "Albums Soularr is still looking for: Lidarr-FLAC's wanted list, read at each check. Remove one to stop Soularr looking for it; you can undo that from the bin."],
 ];
 // queues whose albums need a careful look: their pass's verdict is tinted with the alert colour
 const ATTENTION = new Set(['suspect', 'different', 'lineup', 'damaged', 'look', 'health']);
-const SHORT = { staged: 'Staged', different: 'Different or unconfirmed', dupes: 'Duplicates', health: 'Health', artwork: 'Artwork' };
+const SHORT = { staged: 'Staged', different: 'Different or unconfirmed', dupes: 'Duplicates', health: 'Health', artwork: 'Artwork', wanted: 'Wanted' };
 // a hand-made download, shown in the list beside the albums: what its row says
 const downloadItem = (d) => ({ ...d, queue: 'downloads', download: true, artist: d.artist || d.name,
   reasons: [d.busy ? 'Still downloading' : d.blocked || (d.lidarr ? `Files as ${d.lidarr.artist} — ${d.lidarr.title}` : '')] });
@@ -43,7 +44,8 @@ const artworkItem = (a) => ({ ...a, queue: 'artwork', artwork: true,
   reasons: [!a.found ? 'Not searched yet' : a.found.state === 'skipped' ? 'Skipped'
     : a.found.state === 'suggested' ? `Suggested from ${a.found.count} hi-res picture${a.found.count === 1 ? '' : 's'} found`
       : a.found.count ? `${a.found.count} hi-res picture${a.found.count === 1 ? '' : 's'} found, none surely this album` : 'Nothing hi-res found'] });
-const allItems = () => [...state.items, ...(state.downloads || []).map(downloadItem), ...(state.artwork || []).map(artworkItem)];
+const allItems = () => [...state.items, ...(state.downloads || []).map(downloadItem), ...(state.artwork || []).map(artworkItem),
+  ...(state.wanted || []).map((w) => ({ ...w, queue: 'wanted', wanted: true }))];
 const suggested = (i) => i.found && i.found.state === 'suggested' && i.found.pick != null;
 // Missing artwork lists suggestions first, then albums with pictures to choose from, then the
 // rest; the sort menu orders each group
@@ -181,7 +183,7 @@ const gb = (b) => (b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1
 const isNew = (i) => state.previous_check && i.first_seen > state.previous_check;
 const stagedOf = (id) => (state.staged || []).find((e) => e.id === id);
 // a staged album leaves its queue for the Staged tab until it is approved or unstaged
-const queueOf = (i) => (stagedOf(i.id) ? 'staged' : i.queue);
+const queueOf = (i) => (!i.wanted && stagedOf(i.id) ? 'staged' : i.queue);
 const stagedName = (e) => (DECISION_TEXT[e.decision] || [e.decision])[0];
 // what a staged decision will do to the files once approved, said where it is made and approved
 const CONSEQUENCE = {
@@ -342,7 +344,8 @@ async function followJob() {
           undo: 'Undone. The album may take a few minutes to reappear, while Lidarr rescans.',
           download_import: 'Imported. The album is in Arriving until Sift checks it.', download_import_anyway: 'Imported. The album is in Arriving until Sift checks it.',
           download_add: 'Added to Lidarr, unmonitored, and the folder checked against it again.', download_release: 'Release changed, and the folder checked again.',
-          download_keep: 'Kept, in the Roon library. You can undo this from the bin.', download_keep_find: 'Kept. Soularr will look for a FLAC. You can undo this from the bin.', download_bin: 'The download is in the bin.' }[job.kind];
+          download_keep: 'Kept, in the Roon library. You can undo this from the bin.', download_keep_find: 'Kept. Soularr will look for a FLAC. You can undo this from the bin.', download_bin: 'The download is in the bin.',
+          unwant: 'Soularr will stop looking for it. You can undo this from the bin.' }[job.kind];
         if (note) toast(note, /bin/.test(note) && job.kind !== 'empty-bin' ? openBin : null);
       } else if (inline) {
         toast('The check failed. History has the error.');
@@ -397,6 +400,15 @@ const matches = (i) => !search || fold(`${i.artist} ${i.title}`).includes(fold(s
 
 function row(i) {
   const badges = [];
+  if (i.wanted) {
+    // nothing to open: Soularr is still looking for it, unless you take it off the list
+    if (i.type) badges.push(`<span class="badge">${esc(i.type)}</span>`);
+    if (i.year) badges.push(`<span class="badge">${esc(i.year)}</span>`);
+    return `<div class="row">${i.cover ? `<img class="thumb" src="/api/cover/w${i.id}" alt="" loading="lazy">` : '<span class="thumb none"></span>'}
+      <span class="rtext"><span class="rtitle">${esc(i.artist)} — ${esc(i.title)}</span>
+      <span class="badges">${badges.join('')}</span></span>
+      <button class="ghost small" data-unwant="${i.id}" aria-label="Stop looking for ${esc(i.artist)} — ${esc(i.title)}" title="Stop looking for it">${ic('x')}<span class="lbl">Remove</span></button></div>`;
+  }
   if (i.download) {
     // a download: no cover-side badges, no picking; the row opens the download's own page
     if (i.kind === 'flac' || i.kind === 'mp3') badges.push(`<span class="badge ${i.kind}">${i.kind.toUpperCase()} ${esc(i.fmt)} · ${i.n}</span>`);
@@ -490,7 +502,7 @@ function renderList() {
     // Stage all is for the albums an MP3 confirms; one with no MP3 to replace is decided on its own
     const confirmed = items.filter((i) => !i.no_mp3);
     const head = `<div class="qhead"><h2>${name} <span class="count">${items.length}</span></h2>`
-      + (selecting && items.length && !['staged', 'downloads'].includes(key) ? `<span class="qpicks">${key === 'artwork' ? ARTWORK_PICKS.filter(([, , f]) => items.some(f))
+      + (selecting && items.length && !['staged', 'downloads', 'wanted'].includes(key) ? `<span class="qpicks">${key === 'artwork' ? ARTWORK_PICKS.filter(([, , f]) => items.some(f))
         .map(([k, name]) => `<button class="ghost small" data-artpick="${k}">${name}</button>`).join('') : ''}<button class="ghost small" data-all="${key}">${ic('checks')}Select all</button></span>` : '')
       + (!selecting && !search && key === 'ready' && confirmed.length ? `<button class="primary" id="approve">${ic('layers')}Stage all ${confirmed.length}</button>` : '')
       + (key === 'staged' && items.length ? `<button class="primary" id="applystaged"></button>` : '')
@@ -532,6 +544,14 @@ function renderList() {
   }
   view.querySelectorAll('[data-approve]').forEach((c) => {
     c.onchange = () => { const id = Number(c.dataset.approve); if (c.checked) unticked.delete(id); else unticked.add(id); renderApproveButton(); };
+  });
+  view.querySelectorAll('[data-unwant]').forEach((b) => {
+    b.onclick = async () => {
+      const w = state.wanted.find((i) => i.id === Number(b.dataset.unwant));
+      if (!w || !await ask({ title: 'Stop looking for this album?', ok: 'Stop looking',
+        body: `Soularr stops searching for ${w.artist} — ${w.title}: it is unmonitored in Lidarr-FLAC. You can undo this from the bin.` })) return;
+      run('/api/unwant', { id: w.id });
+    };
   });
   view.querySelectorAll('[data-unstage]').forEach((b) => {
     b.onclick = async () => {
@@ -1715,7 +1735,7 @@ $('seek').onchange = () => { active.currentTime = Number($('seek').value); seeki
 
 const DECIDED = { keep_flac: 'Kept FLAC', keep_mp3: 'Kept MP3', refetch: 'Refetched', bin_album: 'Album put in the bin',
   check: 'Check for new arrivals', adopted: 'Added from the shell', bin_track: 'Track put in the bin', reorder: 'FLAC tracks renumbered', block_user: 'Soulseek user blocked',
-  strip_id3: 'ID3v1 tags cut off', art: 'Artwork written into the files', bin_download: 'Download put in the bin', import_download: 'Download imported by Lidarr (the folder left behind)', sleeve_file: 'Filed for Sleeve (Send to Soulseek)', cover: 'Cover fetched from the shell' };
+  strip_id3: 'ID3v1 tags cut off', art: 'Artwork written into the files', bin_download: 'Download put in the bin', import_download: 'Download imported by Lidarr (the folder left behind)', sleeve_file: 'Filed for Sleeve (Send to Soulseek)', cover: 'Cover fetched from the shell', unwant: 'Taken off the wanted list (unmonitored in Lidarr-FLAC)' };
 
 function renderBin() {
   document.title = 'Bin · Sift';
