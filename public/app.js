@@ -14,24 +14,20 @@ new ResizeObserver(() => {
 }).observe(dock);
 
 const QUEUES = [
-  ['staged', 'Staged', "Decisions waiting for your approval. Nothing has moved yet. Untick any you're unsure of, then approve the rest."],
-  ['ready', 'Ready', 'Exact matches: every track matches the MP3 by fingerprint and every FLAC file decodes cleanly. '
-    + 'An album badged "No MP3 to replace" has nothing to match against, so Stage all leaves it for you to decide on its own. '
-    + 'A refetched album is matched against the copy it replaced while that copy is still in the bin.'],
-  ['suspect', 'Suspect FLAC', 'Most FLAC tracks stop short of the top of the spectrum, as a FLAC made from an MP3 does. Compare the spectrograms before deciding: some old or lo-fi recordings stop early too.'],
-  ['different', 'Different or unconfirmed version', "The fingerprints don't prove the FLAC is the same recording as the MP3."],
+  ['staged', 'Staged', "Nothing moves until you approve. Untick any you're unsure of."],
+  ['ready', 'Ready', 'Every track matches the MP3 and every FLAC file decodes cleanly. '
+    + 'Stage all skips albums with no MP3 to replace: decide those one by one.'],
+  ['suspect', 'Suspect FLAC', 'Most FLAC tracks stop early, as a FLAC made from an MP3 does. Check the spectrograms: some old or lo-fi recordings do too.'],
+  ['different', 'Different or unconfirmed version', 'The FLAC may not be the same recording as the MP3.'],
   ['lineup', "Doesn't line up", 'Fewer tracks, a noticeably different length, or an MP3 folder shared with another album.'],
-  ['damaged', 'Damaged FLAC', 'Some files are damaged, usually because the download was cut short.'],
+  ['damaged', 'Damaged FLAC', 'Some files are damaged, usually from a cut-off download.'],
   ['look', 'Needs a look', "Something about the folders means Sift won't move it for you."],
-  ['health', 'Library health', 'Albums already in the Roon FLAC library with damaged files, or ones that stop short like a converted MP3, found by the nightly check. Nothing replaces them if you bin them.'],
-  ['dupes', 'Library duplicates', 'Albums in both the Roon FLAC library and the MP3 library, matched by folder name. Keep FLAC puts the MP3 in the bin; Keep MP3 puts the FLAC in the bin.'],
-  ['artwork', 'Missing artwork', 'Albums in the Roon FLAC library with no picture at all: none beside the files and none in them. '
-    + 'Sift searches the Cover Art Archive, Apple and Deezer for pictures at least 1000 px after each check, and suggests the one that is surely this album; suggestions come first. '
-    + 'Look the suggestions over, then use them, or open an album to choose another. You can undo each one from the bin.'],
+  ['health', 'Library health', 'Albums in the Roon FLAC library with damaged files, or that stop short like a converted MP3.'],
+  ['dupes', 'Library duplicates', 'Albums in both the Roon FLAC and MP3 libraries, matched by folder name.'],
+  ['artwork', 'Missing artwork', 'Albums in the Roon FLAC library with no picture. Check the suggestions, then use them, or open an album to choose another.'],
   ['arriving', 'Arriving', 'Imported in the last 30 minutes; checked once Soularr has finished with them.'],
-  ['downloads', 'Downloads', "Folders downloaded by hand in slskd. Soularr only imports what it fetched itself, so these wait here until you import them. "
-    + 'Import asks Lidarr to move and rename the whole folder into the library in one go; the album then arrives in the queue like any other.'],
-  ['wanted', 'Still wanted', "Albums Soularr is still looking for: Lidarr-FLAC's wanted list, read at each check. Remove one to stop Soularr looking for it. One whose download failed to import is skipped by Soularr until you press Try again. You can undo either from the bin."],
+  ['downloads', 'Downloads', 'Folders you downloaded in slskd. Import moves and renames a whole folder into the library, and the album joins the queue.'],
+  ['wanted', 'Still wanted', "Albums Soularr is still looking for. It skips one whose import failed until you press Try again."],
 ];
 // queues whose albums need a careful look: their pass's verdict is tinted with the alert colour
 const ATTENTION = new Set(['suspect', 'different', 'lineup', 'damaged', 'look', 'health']);
@@ -62,7 +58,7 @@ const DECISION_TEXT = {
   keep_mp3: ['Keep MP3', "The FLAC goes in the bin and Soularr won't fetch this album again."],
   refetch: ['Get a better FLAC', 'The FLAC goes in the bin and Soularr looks for another copy.'],
   bin_album: ['Put in the bin', 'The album goes in the bin, and nothing replaces it. You can undo this from the bin.'],
-  dismiss: ['Looks fine', "Sift won't raise this album again unless its files change."],
+  dismiss: ['Looks fine', "Sift won't raise this album again unless its files change. This can't be undone."],
 };
 // library duplicates: both copies are already in Roon, and no Lidarr fetches either
 const DUPE_TEXT = {
@@ -187,10 +183,17 @@ const queueOf = (i) => (!i.wanted && stagedOf(i.id) ? 'staged' : i.queue);
 const stagedName = (e) => (DECISION_TEXT[e.decision] || [e.decision])[0];
 // what a staged decision will do to the files once approved, said where it is made and approved
 const CONSEQUENCE = {
-  keep_flac: 'the FLAC moves into the Roon library, and any MP3 it replaces goes in the bin',
+  keep_flac: 'the FLAC moves into the Roon FLAC library, and any MP3 it replaces goes in the bin',
   keep_mp3: "the FLAC goes in the bin, and Soularr won't fetch it again",
   refetch: 'the FLAC goes in the bin, and Soularr looks for another copy',
   bin_album: 'the album goes in the bin, and nothing replaces it',
+};
+// duplicates and library health differ: nothing to move in, or nothing that can be searched for
+const consequence = (d, i) => {
+  if (i && i.dupe && d === 'keep_flac') return 'the MP3 goes in the bin, and the FLAC stays where it is';
+  if (i && i.dupe && d === 'keep_mp3') return 'the FLAC goes in the bin, and the MP3 stays where it is';
+  if (i && d === 'refetch' && (i.dupe || i.queue === 'health') && !i.lidarr_flac) return 'the FLAC goes in the bin, and nothing will look for another copy';
+  return CONSEQUENCE[d];
 };
 const stagedText = (e) => stagedName(e) + (e.release ? ` · ${e.release}` : '');
 
@@ -324,7 +327,9 @@ async function followJob() {
     const inline = job.kind === 'check';
     checking(inline && !job.done);
     bar.hidden = inline;
-    $('joblabel').textContent = job.label + (job.done ? (job.ok ? ' — done' : ' — failed') : '…');
+    const verb = ['dismiss', 'watch_on', 'watch_off', 'pair', 'unpair', 'one_album', 'bin_track', 'reorder'].includes(job.kind)
+      ? `${DECIDED_MANY[job.kind] || DECIDED[job.kind]}: ` : '';
+    $('joblabel').textContent = verb + job.label + (job.done ? (job.ok ? ' — done' : ' — failed') : '…');
     if (job.kind === 'apply-staged') followApproval(job);
     if (job.done) {
       $('jobspin').hidden = true;
@@ -343,7 +348,7 @@ async function followJob() {
         const note = { 'art-many': 'Artwork written. You can undo each album from the bin.', 'empty-bin': 'Bin emptied.', 'apply-staged': 'Approved. You can undo each one from the bin.', art: 'Artwork written. You can undo this from the bin.',
           undo: 'Undone. The album may take a few minutes to reappear, while Lidarr rescans.',
           download_import: 'Imported. The album is in Arriving until Sift checks it.', download_import_anyway: 'Imported. The album is in Arriving until Sift checks it.',
-          download_add: 'Added to Lidarr, unmonitored, and the folder checked against it again.', download_release: 'Release changed, and the folder checked again.',
+          download_add: 'Added to Lidarr, and the folder checked again.', download_release: 'Release changed, and the folder checked again.',
           download_keep: 'Kept, in the Roon library. You can undo this from the bin.', download_keep_find: 'Kept. Soularr will look for a FLAC. You can undo this from the bin.', download_bin: 'The download is in the bin.',
           unwant: 'Soularr will stop looking for it. You can undo this from the bin.',
           want_add: 'Soularr will look for it. You can undo this from the bin.',
@@ -554,7 +559,7 @@ function renderList() {
     b.onclick = async () => {
       const w = state.wanted.find((i) => i.id === Number(b.dataset.retry));
       if (!w || !await ask({ title: 'Try again for this album?', ok: 'Try again',
-        body: `A download of ${w.artist} — ${w.title} failed to import, so Soularr stopped looking for it. Trying again takes it off Soularr's list of failed imports. You can undo this from the bin.` })) return;
+        body: `${w.artist} — ${w.title} failed to import, so Soularr skips it. Trying again clears that. You can undo this from the bin.` })) return;
       run('/api/want/retry', { id: w.id });
     };
   });
@@ -562,7 +567,7 @@ function renderList() {
     b.onclick = async () => {
       const w = state.wanted.find((i) => i.id === Number(b.dataset.unwant));
       if (!w || !await ask({ title: 'Stop looking for this album?', ok: 'Stop looking',
-        body: `Soularr stops searching for ${w.artist} — ${w.title}: it is unmonitored in Lidarr-FLAC. You can undo this from the bin.` })) return;
+        body: `Soularr stops searching for ${w.artist} — ${w.title}. You can undo this from the bin.` })) return;
       run('/api/unwant', { id: w.id });
     };
   });
@@ -600,7 +605,7 @@ function bindArtworkTools() {
     $('artfind').onclick = async () => {
       const n = (state.artwork || []).filter((a) => !a.found).length;
       if (!await ask({ title: `Search for ${n} album${n === 1 ? '' : 's'}?`, ok: 'Search',
-        body: `About three seconds an album, so roughly ${Math.max(1, Math.round(n * 3 / 60))} min, in the background: you can carry on meanwhile. Nothing is written until you use the suggestions.` })) return;
+        body: `About ${Math.max(1, Math.round(n * 3 / 60))} min, in the background. Nothing is written until you use the suggestions.` })) return;
       try { await api('/api/artwork/find-all', {}); } catch (e) { toast(e.message); return; }
       await loadState();
       renderList();
@@ -612,8 +617,7 @@ function bindArtworkTools() {
     $('artuse').onclick = async () => {
       const ids = allItems().filter((i) => i.artwork && matches(i) && suggested(i)).map((i) => i.id);
       if (!await ask({ title: `Write ${ids.length} picture${ids.length === 1 ? '' : 's'}?`, ok: 'Write artwork',
-        body: 'Each suggested picture becomes the embedded picture in its album\'s files, with a cover.jpg beside them. '
-          + 'Open any that looks wrong first and choose another, or Skip it. Each album gets its own bin entry, so each can be undone.' })) return;
+        body: "Each picture is written into its album's files, with a cover.jpg beside them. You can undo each album from the bin." })) return;
       afterJob = null;
       run('/api/artwork/use-suggested', { ids });
     };
@@ -682,8 +686,7 @@ async function renderArtwork(id, search = false) {
   view.innerHTML = `<div class="albumnav">${missing ? '<span></span>' : `<a href="${back}" class="back">${ic('previous')}Back to the album</a>`}${pager}</div>
     ${passHead({ cover, title: a.title, artist: a.artist, gate: missing ? 'Missing artwork' : 'Artwork online',
       segs: `<div class="seg totals"><span class="lbl">Files</span><span class="fig">${a.n} file${a.n === 1 ? '' : 's'}${a.year ? ` · ${esc(a.year)}` : ''} · ${missing ? 'Roon FLAC library' : a.kind === 'album' ? 'review queue' : 'download'}</span></div>` })}
-    <p class="diag">${missing ? 'No picture beside the files or in them.' : a.cover ? 'Whatever picture is there now goes in the bin when one is written.' : 'No picture yet.'} Choose one found online, or use Set artwork from a file.
-      Only pictures at least 1000 px are offered; ${a.small ? `${a.small} smaller one${a.small === 1 ? ' was' : 's were'} left out` : 'the picture is written at 1500 px at most'}.</p>
+    <p class="diag">${!missing && a.cover ? 'The current picture goes in the bin when you pick a new one.' : 'No picture yet.'} Choose one below, or use Set artwork from a file.${a.small ? ` ${a.small} under 1000 px left out.` : ''}</p>
     <div class="tools">
       <button id="artsearch"${search ? ' disabled' : ''}>${search ? '<span class="spinner"></span>Searching…' : `${ic('refresh')}${a.searched ? 'Search again' : 'Find artwork online'}`}</button>
       <button id="tart">${ic('image')}Set artwork from a file</button>
@@ -709,7 +712,7 @@ async function renderArtwork(id, search = false) {
     b.onclick = async () => {
       const c = a.cands[Number(b.dataset.use)];
       if (!await ask({ title: 'Write this picture into the files?', ok: 'Write artwork',
-        body: `The ${c.w} × ${c.h} picture from ${SOURCE_NOTE[c.source] || c.source} becomes the embedded picture in ${a.n} file${a.n === 1 ? '' : 's'} of ${a.artist} — ${a.title}, and a cover.jpg beside them. You can undo this from the bin.` })) return;
+        body: `The ${c.w} × ${c.h} picture from ${SOURCE_NOTE[c.source] || c.source} goes into ${a.n} file${a.n === 1 ? '' : 's'} of ${a.artist} — ${a.title}, with a cover.jpg beside them. You can undo this from the bin.` })) return;
       if (location.hash !== `#/art/${id}`) return;
       if (missing) { tab = 'artwork'; localStorage.setItem('sift-tab', tab); }
       afterJob = back;
@@ -725,18 +728,22 @@ async function renderArtwork(id, search = false) {
 function approveList(go) {
   const groups = new Map();
   for (const e of go) {
-    if (!groups.has(e.decision)) groups.set(e.decision, []);
     const i = state.items.find((x) => x.id === e.id) || { artist: '?', title: `album ${e.id}`, reasons: [] };
+    const group = `${e.decision}|${consequence(e.decision, i) || ''}`;
+    if (!groups.has(group)) groups.set(group, []);
     const adds = e.decision === 'keep_flac' && i.no_mp3 && !i.refetched;
     const flags = [adds ? '<span class="badge warn">No MP3: adds an album you didn\'t have</span>' : '',
       i.suspect ? `<span class="badge bad">FLAC stops at ${khz(i.suspect.hz)}</span>` : ''].join('');
-    groups.get(e.decision).push({ adds, html: `<li><span class="dname">${esc(i.artist)} — ${esc(i.title)}</span>`
+    groups.get(group).push({ adds, html: `<li><span class="dname">${esc(i.artist)} — ${esc(i.title)}</span>`
       + `<span class="dwhy">${esc((i.diagnosis && i.diagnosis.text) || (i.reasons || [])[0] || '')}</span>`
       + `${e.release ? `<span class="dwhy">Release: ${esc(e.release)}</span>` : ''}${flags ? `<span class="badges">${flags}</span>` : ''}</li>` });
   }
-  return [...groups].map(([d, rows]) => `<section><h4>${esc(stagedName({ decision: d }))} · ${rows.length}</h4>`
-    + `${CONSEQUENCE[d] ? `<p class="dwhat">${esc(CONSEQUENCE[d][0].toUpperCase() + CONSEQUENCE[d].slice(1))}.</p>` : ''}<ul>`
-    + rows.sort((x, y) => y.adds - x.adds).map((r) => r.html).join('') + '</ul></section>').join('');
+  return [...groups].map(([group, rows]) => {
+    const [d, what] = group.split('|');
+    return `<section><h4>${esc(stagedName({ decision: d }))} · ${rows.length}</h4>`
+      + `${what ? `<p class="dwhat">${esc(what[0].toUpperCase() + what.slice(1))}.</p>` : ''}<ul>`
+      + rows.sort((x, y) => y.adds - x.adds).map((r) => r.html).join('') + '</ul></section>';
+  }).join('');
 }
 
 // Approving is the step that moves files: it confirms, naming what each decision will do.
@@ -747,7 +754,7 @@ function renderApproveButton() {
   b.innerHTML = `${ic('checks')}Approve ${go.length}`;
   b.disabled = !go.length;
   b.onclick = async () => {
-    const body = 'Each album gets its own bin entry, so each can be undone on its own.';
+    const body = 'You can undo each album from the bin.';
     const ok = await ask({ title: `Approve ${go.length} decision${go.length === 1 ? '' : 's'}?`, body, list: approveList(go), ok: 'Approve' });
     if (!ok) return;
     go.forEach((e) => { unticked.delete(e.id); approving.add(e.id); });
@@ -798,8 +805,9 @@ async function stageDecision(path, body, next) {
   const ids = body.ids || [body.id];
   // Undo takes the decision back off Staged, and a single album's page comes back with it
   const d = body.decision || 'keep_flac';            // Stage all (approve-ready) is always Keep FLAC
-  const what = CONSEQUENCE[d];
-  toast(`Staged ${stagedName({ decision: d })}${r.staged === 1 ? '' : ` for ${r.staged} albums`}${what ? `: ${what}, once you approve it in Staged` : ''}.`, { label: 'Undo', run: async () => {
+  const said = new Set(ids.map((id) => consequence(d, state.items.find((x) => x.id === id))));
+  const what = said.size === 1 ? [...said][0] : '';       // albums that differ: Staged says each
+  toast(`Staged ${stagedName({ decision: d })}${r.staged === 1 ? '' : ` for ${r.staged} albums`}${what ? `: ${what}, once approved` : ''}.`, { label: 'Undo', run: async () => {
     try { await api('/api/unstage', { ids }); } catch (e) { toast(e.message); return; }
     await loadState();
     if (body.id != null && location.hash !== `#/album/${body.id}`) location.hash = `#/album/${body.id}`; else route();
@@ -847,8 +855,7 @@ function renderArtSelection() {
   const acts = {
     use: [picked.filter(suggested), 'checks', 'Use suggestions', async (list) => {
       if (!await ask({ title: `Write ${list.length} picture${list.length === 1 ? '' : 's'}?`, ok: 'Write artwork',
-        body: "Each suggested picture becomes the embedded picture in its album's files, with a cover.jpg beside them. "
-          + 'Each album gets its own bin entry, so each can be undone.' })) return;
+        body: "Each picture is written into its album's files, with a cover.jpg beside them. You can undo each album from the bin." })) return;
       selecting = false; selected.clear(); afterJob = null;
       run('/api/artwork/use-suggested', { ids: list.map((i) => i.id) });
     }],
@@ -897,8 +904,7 @@ async function offerArt(file) {
   if (!/^image\/(jpeg|png)$/.test(file.type)) { toast('A JPEG or PNG, please.'); return; }
   const { id, files, label } = artTarget;
   if (!await ask({ title: 'Write this picture into the files?', ok: 'Write artwork',
-    body: `${file.name} (${gb(file.size)}) becomes the embedded picture in ${files} file${files === 1 ? '' : 's'} of ${label}, and a cover.jpg beside them. `
-      + 'Whatever was there before goes in the bin. You can undo this from the bin.' })) return;
+    body: `${file.name} (${gb(file.size)}) goes into ${files} file${files === 1 ? '' : 's'} of ${label}, with a cover.jpg beside them. You can undo this from the bin.` })) return;
   releaseAudio();
   // a Missing artwork album leaves the list once it has a picture: back to the list after
   if (/^#\/art\/\d/.test(location.hash)) afterJob = '#/';
@@ -987,7 +993,7 @@ function toolbar(a, watch = '') {
       : 'Now tap the FLAC track that matches it.'}</span><button id="tdone" class="primary">${ic('check')}Done</button></div>`;
   }
   if (mode === 'spectra') {
-    return `<div class="tools"><span class="hint">Where each track's sound stops. Red is a sharp cut below Sift's line${a.mp3 ? ', level with the MP3' : ''}, as an MP3 makes; a gentle fade is usually the recording. Tap a picture to enlarge it.</span>
+    return `<div class="tools"><span class="hint">Red marks a sharp cut below Sift's line, as an MP3 makes. Tap a picture to enlarge it.</span>
       <button id="tcancel">${ic('x')}Hide spectrograms</button></div>`;
   }
   if (mode === 'order') {
@@ -1081,7 +1087,7 @@ function cutBar(t, side) {
 function passHead({ cover, title, artist, totals = '', segs, gate = '', verdict = '', alert = false, advice = '' }) {
   return `<section class="pass" aria-label="${esc(title)}">
     <div class="pass-head">${cover}<div class="pass-name"><h2>${esc(title)}</h2><p class="artist">${esc(artist)}</p>${totals}</div></div>
-    <div class="pass-segs">${segs}${gate ? `<div class="seg gate"><span class="lbl">Gate</span><b class="qname">${esc(gate)}</b></div>` : ''}</div>
+    <div class="pass-segs">${segs}${gate ? `<div class="seg gate"><span class="lbl">Queue</span><b class="qname">${esc(gate)}</b></div>` : ''}</div>
     ${verdict ? `<div class="pass-verdict${alert ? ' alert' : ''}"><p class="vhead"><span class="lbl">Verdict</span>${advice ? `<span class="advice">${esc(advice)}</span>` : ''}</p>${verdict}</div>` : ''}
   </section>`;
 }
@@ -1186,15 +1192,13 @@ async function renderAlbum(id, keepMode = false) {
   // Lidarr-FLAC has the album to search for
   const kept = a.dupe ? ' and the MP3 stays' : '';
   const refetchText = ['Get a better FLAC', a.lidarr_flac
-    ? `The FLAC goes in the bin${kept}. Lidarr-FLAC has this album${a.lidarr_flac.monitored ? ', already monitored,' : ''} and Soularr will look for another copy, which comes back through the review queue.`
-    : `The FLAC goes in the bin${kept}. Lidarr-FLAC doesn't have this album (usually because MusicBrainz doesn't), so nothing will look for another copy: this is the same as ${a.dupe ? 'Keep MP3' : 'Put in the bin'} for now.`];
+    ? `The FLAC goes in the bin${kept}. Soularr will look for another copy.`
+    : `The FLAC goes in the bin${kept}. Lidarr-FLAC doesn't have this album, so nothing will look for another copy.`];
   // nothing was found to replace, so Keep FLAC bins nothing: say so rather than promise a retirement
-  const keepFlacText = ['Keep FLAC', 'The FLAC moves into the Roon FLAC library. There is no MP3 of it to bin, '
-    + 'so check this is an album you meant to have before keeping it.'];
+  const keepFlacText = ['Keep FLAC', 'The FLAC moves into the Roon FLAC library. There is no MP3 of it to bin, so check you want this album.'];
   // a refetched album replaces a library copy that is already in the bin
   const againText = ['Keep FLAC', 'The FLAC moves into the Roon FLAC library, in place of the copy it replaced, which is already in the bin.'];
-  const binText = ['Put in the bin', "The FLAC goes in the bin, nothing replaces it, and Soularr won't fetch it again. "
-    + 'You can undo this from the bin, and Watch puts it back on the wanted list.'];
+  const binText = ['Put in the bin', "The FLAC goes in the bin, nothing replaces it, and Soularr won't fetch it again. You can undo this from the bin."];
   const texts = a.dupe ? { ...DUPE_TEXT, refetch: refetchText } : a.health ? { ...DECISION_TEXT, refetch: refetchText }
     : a.refetched ? { ...DECISION_TEXT, keep_flac: againText, bin_album: binText }
     : a.no_mp3 ? { ...DECISION_TEXT, keep_flac: keepFlacText, bin_album: binText } : DECISION_TEXT;
@@ -1354,7 +1358,7 @@ async function renderAlbum(id, keepMode = false) {
   const on = (idOrSel, fn) => { const el = typeof idOrSel === 'string' ? $(idOrSel) : idOrSel; if (el) el.onclick = fn; };
   on('block', async () => {
     if (await ask({ title: `Block ${a.source.user}?`, ok: 'Block',
-      body: "Soularr won't download from them again. This album stays as it is; decide on it separately. You can undo this from the bin." })) {
+      body: "Soularr won't download from them again. This album stays in the queue. You can undo this from the bin." })) {
       tool0('/api/block', { id: a.id }, `${a.source.user} is blocked.`);
     }
   });
@@ -1369,7 +1373,7 @@ async function renderAlbum(id, keepMode = false) {
     const turnOn = !a.one_album;
     const ok = await ask(turnOn
       ? { title: 'Treat the whole folder as this album?', ok: 'Yes, one album',
-        body: 'Lidarr filed some tracks in this folder under another album. Sift will check the folder as one album, and any decision on it covers every track in the folder. The other entry is unmonitored when you decide.' }
+        body: 'Sift checks the whole folder as this album, and your decision covers every track in it. The other entry is unmonitored when you decide.' }
       : { title: 'Stop treating the folder as one album?', ok: 'Undo', body: 'The album goes back to Needs a look.' });
     if (ok) tool({ tool: 'one_album', on: turnOn }, turnOn ? 'Re-checked as one album.' : 'Back to Needs a look.');
   });
@@ -1459,19 +1463,18 @@ async function renderDownload(id) {
   const files = `${n} file${n === 1 ? '' : 's'}`;
   const relText = (r) => [r.date && r.date.slice(0, 4), r.title, r.format, r.country, r.label, `${r.tracks} tracks`].filter(Boolean).join(' · ');
   const totals = [`${a.kind === 'mp3' ? 'MP3' : a.kind === 'flac' ? 'FLAC' : 'Files'} ${clock(a.seconds)} · ${files} · ${gb(a.bytes)}`, a.date].filter(Boolean).join(' · ');
-  const note = a.busy ? 'Still downloading. Sift looks again once slskd has finished with it.'
+  const note = a.busy ? 'Still downloading.'
     : a.blocked ? a.blocked
-    : `Every file has a track in the release. Import moves and renames them into ${lib}.`;
+    : 'Every file matches a track. Ready to import.';
   const texts = {
     import: ['Import', `${who} moves and renames the ${files} into ${lib} as ${filed ? `${v.artist} — ${v.title}` : 'the album'}. `
-      + 'The album then goes through the review queue like any Soularr download, and the emptied folder goes in the bin.'],
-    import_anyway: ['Import anyway', `${a.blocked}. Importing anyway is how albums were broken before: only do it when you know the folder is what you want. Enter the password to confirm.`],
-    add: ['Add to Lidarr', a.add ? `${a.add.artist} — ${a.add.title}${a.add.year ? ` (${a.add.year})` : ''} is added to ${who} unmonitored, so nothing goes looking for it, and the folder is checked against it again.` : ''],
-    release: ['Change release', 'Which release of the album these files are. Pick the one whose track count matches the folder.'],
-    keep: ['Keep as is', `The folder moves into the Roon ${a.kind === 'mp3' ? 'MP3' : 'FLAC'} library as ${a.keep}, with its files and tags as they are.`
-      + (a.allowed.includes('keep_find') ? ' Looking for a FLAC as well marks the album wanted in Lidarr-FLAC (adding it from MusicBrainz if need be), so Soularr fetches one and it comes through the review queue like any other.'
-        : ' Lidarr never hears of it.') + ' You can undo this from the bin.'],
-    bin: ['Put in the bin', 'The folder goes in the bin. Nothing is deleted until you empty the bin, and Undo is there until then.'],
+      + "The emptied folder goes in the bin. This can't be undone from the bin."],
+    import_anyway: ['Import anyway', `${a.blocked}. Importing anyway can leave the album incomplete or wrong. This can't be undone from the bin.`],
+    add: ['Add to Lidarr', a.add ? `${a.add.artist} — ${a.add.title}${a.add.year ? ` (${a.add.year})` : ''} is added to ${who} unmonitored, and the folder is checked again.` : ''],
+    release: ['Change release', 'Pick the release whose track count matches the folder.'],
+    keep: ['Keep as is', `The folder moves into the Roon ${a.kind === 'mp3' ? 'MP3' : 'FLAC'} library as ${a.keep}, unchanged.`
+      + (a.allowed.includes('keep_find') ? ' If you also look for a FLAC, the one Soularr finds comes to the review queue.' : '') + ' You can undo this from the bin.'],
+    bin: ['Put in the bin', 'The folder goes in the bin. You can undo this from the bin.'],
   };
   const icon = { import: 'inbox', import_anyway: 'inbox', add: 'plus', release: 'list', keep: 'check', bin: 'trash' };
   // Change release corrects what Import will do rather than deciding anything, so it sits
@@ -1502,7 +1505,7 @@ async function renderDownload(id) {
       ${a.add && !filed ? `<li>MusicBrainz has ${esc(a.add.artist)} — ${esc(a.add.title)}${a.add.year ? ` (${esc(a.add.year)})` : ''}${a.add.type ? `, ${esc(a.add.type.toLowerCase())}` : ''}, ${a.add.by_id ? "the release the files' tags name" : 'found by name, so check it is the right one'}</li>` : ''}
       ${a.lidarr && a.lidarr.error ? `<li>${esc(a.lidarr.error)}</li>` : ''}</ul>
     ${a.source ? `<p class="source">From Soulseek user <b>${esc(a.source.user)}</b>${a.source.when ? ` · finished ${esc(day(a.source.when, true))}` : ''}</p>` : ''}
-    ${a.failed && a.failed.length ? `<p class="source warn"><b>${a.failed.length} file${a.failed.length === 1 ? '' : 's'} never arrived:</b> ${a.failed.map(esc).join(', ')}. Soulseek gave up on ${a.failed.length === 1 ? 'it' : 'them'}; search again in slskd to fetch ${a.failed.length === 1 ? 'it' : 'them'} into this folder.</p>` : ''}
+    ${a.failed && a.failed.length ? `<p class="source warn"><b>${a.failed.length} file${a.failed.length === 1 ? '' : 's'} never arrived:</b> ${a.failed.map(esc).join(', ')}. Soulseek gave up on ${a.failed.length === 1 ? 'it' : 'them'}; search again in slskd.</p>` : ''}
     <div class="decisions">${mode === 'view' ? buttons.join('') : ''}</div>
     ${tools}${table}`;
   placeMarks();
@@ -1746,9 +1749,9 @@ $('seek').onchange = () => { active.currentTime = Number($('seek').value); seeki
 
 // ---- the bin -----------------------------------------------------------------
 
-const DECIDED = { keep_flac: 'Kept FLAC', keep_mp3: 'Kept MP3', refetch: 'Refetched', bin_album: 'Album put in the bin',
+const DECIDED = { keep_flac: 'Kept FLAC', keep_mp3: 'Kept MP3', refetch: 'Sent for a better FLAC', bin_album: 'Album put in the bin',
   check: 'Check for new arrivals', adopted: 'Added from the shell', bin_track: 'Track put in the bin', reorder: 'FLAC tracks renumbered', block_user: 'Soulseek user blocked',
-  strip_id3: 'ID3v1 tags cut off', art: 'Artwork written into the files', bin_download: 'Download put in the bin', import_download: 'Download imported by Lidarr (the folder left behind)', sleeve_file: 'Filed for Sleeve (Send to Soulseek)', cover: 'Cover fetched from the shell', want: 'Put on the wanted list (monitored in Lidarr-FLAC)', retry: "Tried again (off Soularr's failed imports)", unwant: 'Taken off the wanted list (unmonitored in Lidarr-FLAC)' };
+  strip_id3: 'ID3v1 tags cut off', art: 'Artwork written into the files', bin_download: 'Download put in the bin', import_download: 'Download imported', sleeve_file: 'Filed for Sleeve (Send to Soulseek)', cover: 'Cover fetched from the shell', want: 'Added to the wanted list', retry: 'Tried again', unwant: 'Removed from the wanted list' };
 
 function renderBin() {
   document.title = 'Bin · Sift';
@@ -1758,7 +1761,7 @@ function renderBin() {
   const oldBytes = old.reduce((n, e) => n + e.bytes, 0);
   view.innerHTML = `<div class="qhead"><h2>Bin <span class="count">${gb(total)}</span></h2>
     ${state.bin.length ? `<button class="danger" id="empty">${ic('trash')}Empty bin</button>` : ''}</div>
-    <p class="blurb">Nothing here is deleted until you empty the bin. Until then every decision can be undone.</p>
+    <p class="blurb">Nothing is deleted until you empty the bin. You can undo anything here except a download import.</p>
     <div class="retain"><label>Keep entries for <select id="retention">${[0, 7, 14, 30, 60, 90].map((d) =>
       `<option value="${d}" ${d === days ? 'selected' : ''}>${d ? `${d} days` : 'as long as I like'}</option>`).join('')}</select></label>
       ${old.length ? `<button class="small" id="emptyold">${ic('trash')}Empty ${old.length} older than ${days} days (${gb(oldBytes)})</button>`
@@ -1766,7 +1769,7 @@ function renderBin() {
     ${state.bin.length ? `<div class="board">${state.bin.map((e) => `<div class="row binrow">
       <span class="rtext"><span class="rtitle">${esc(e.label)}</span>
       <span class="rreason">${esc(DECIDED[e.decision] || e.decision)} · ${ago(e.at)} · ${gb(e.bytes)}</span></span>
-      <button data-undo="${esc(e.id)}">${ic('undo')}Undo</button></div>`).join('')}</div>` : '<p class="empty">The bin is empty.</p>'}`;
+      ${e.decision === 'import_download' ? '<span class="muted">No undo</span>' : `<button data-undo="${esc(e.id)}">${ic('undo')}Undo</button>`}</div>`).join('')}</div>` : '<p class="empty">The bin is empty.</p>'}`;
   view.querySelectorAll('[data-undo]').forEach((b) => {
     b.onclick = async () => {
       const e = state.bin.find((x) => x.id === b.dataset.undo);
@@ -1788,7 +1791,7 @@ function renderBin() {
     for (;;) {
       const pw = await ask({ title: older ? `Empty ${old.length} entries older than ${days} days (${gb(oldBytes)})?` : `Empty the bin (${gb(total)})?`,
         danger: true, password: true, ok: 'Delete for good', error,
-        body: `${older ? 'Those entries are' : 'Everything in the bin is'} deleted, and none of it can be undone afterwards. Enter the password to confirm.` });
+        body: `${older ? 'Those entries are' : 'Everything in the bin is'} deleted. This can't be undone.` });
       if (pw == null) return;
       try { await api('/api/bin/empty', { password: pw, older, shown: state.bin.map((e) => e.id) }); watchJob(); return; } catch (e) {
         if (e.status === 409) { toast(e.message); await loadState(); renderBin(); return; }
@@ -1809,9 +1812,8 @@ function renderBin() {
 let wantFound = null;
 function renderWant() {
   document.title = 'Add an album · Sift';
-  view.innerHTML = `<div class="qhead"><h2>Add an album to the wanted list</h2></div>
-    <p class="blurb">Search MusicBrainz, through Lidarr-FLAC, then pick the right album. It is added to Lidarr-FLAC if it isn't there,
-      and monitored, so Soularr looks for a FLAC of it at its next sweep. You can undo that from the bin.</p>
+  view.innerHTML = `<div class="qhead"><h2>Add an album</h2></div>
+    <p class="blurb">Search MusicBrainz and pick the album. Soularr looks for a FLAC of it the next time it runs. You can undo that from the bin.</p>
     <form class="wantform" id="wantform"><input type="search" id="wantterm" placeholder="Artist and album" aria-label="Artist and album" autocomplete="off" maxlength="200" required>
       <button class="primary" id="wantgo">Search</button></form><div id="wantlist"></div>`;
   const list = () => {
@@ -1826,7 +1828,7 @@ function renderWant() {
       b.onclick = async () => {
         const r = f.items[Number(b.dataset.want)];
         if (!await ask({ title: 'Look for this album?', ok: 'Look for it',
-          body: `${r.artist} — ${r.title}${r.year ? ` (${r.year})` : ''} goes on Soularr's wanted list: monitored in Lidarr-FLAC, and added there first if it isn't. You can undo this from the bin.` })) return;
+          body: `${r.artist} — ${r.title}${r.year ? ` (${r.year})` : ''} goes on Soularr's wanted list. You can undo this from the bin.` })) return;
         tab = 'wanted'; localStorage.setItem('sift-tab', tab);
         afterJob = '#/';
         run('/api/want/add', { search: f.id, n: Number(b.dataset.want) });
@@ -1853,7 +1855,7 @@ const DECIDED_MANY = { 'apply-staged': 'Approve', check: 'Check', undo: 'Undo', 
   pair: 'Pair tracks', unpair: 'Forget a pair', one_album: 'One album', watch_on: 'Watch for a better copy',
   watch_off: 'Stop watching', dismiss: 'Looks fine', downloads: 'List downloads', download_import: 'Import download',
   download_import_anyway: 'Import download anyway', download_add: 'Add to Lidarr', download_release: 'Change release', download_keep: 'Keep download as is', download_bin: 'Download put in the bin', download_keep_find: 'Keep download and find a FLAC', 'art-many': 'Artwork for several albums',
-  unwant: 'No longer wanted', want_add: 'Add an album to the wanted list', want_retry: 'Try again for a wanted album' };
+  unwant: 'No longer wanted', want_add: 'Add an album', want_retry: 'Try again for a wanted album' };
 
 async function renderHistory() {
   document.title = 'History · Sift';
@@ -1863,8 +1865,8 @@ async function renderHistory() {
   const t = h.totals;
   const tile = (n, label) => `<div class="tile"><span class="big">${n}</span><span>${label}</span></div>`;
   view.innerHTML = `<div class="qhead"><h2>History</h2></div>
-    <div class="tiles">${tile(t.flac, 'upgraded to FLAC')}${tile(t.mp3, 'kept as MP3')}${tile(t.refetch, 'refetched')}${tile(gb(t.freed), `freed by emptying the bin${t.emptied ? ` (${t.emptied}×)` : ''}`)}</div>
-    <p class="blurb">Decisions still in the bin count, and so do those deleted for good. Undone ones don't.</p>
+    <div class="tiles">${tile(t.flac, 'upgraded to FLAC')}${tile(t.mp3, 'kept as MP3')}${tile(t.refetch, 'sent for a better FLAC')}${tile(gb(t.freed), `freed by emptying the bin${t.emptied ? ` (${t.emptied}×)` : ''}`)}</div>
+    <p class="blurb">Totals leave out anything you undid.</p>
     ${h.events.length ? `<div class="board">${h.events.map((e) => {
     const [word, cls] = OUTCOME[e.outcome];
     return `<div class="row histrow"><span class="rtext"><span class="rtitle">${esc(e.label || '')}</span>

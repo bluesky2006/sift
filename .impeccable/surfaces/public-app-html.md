@@ -32,7 +32,7 @@ unsure, then stages Keep FLAC, Get a better FLAC or Put in the bin from the bott
 approves later from Staged.
 
 FIRST VIEWPORT: Album page on a phone: top bar (All albums, Sift, menu), pager row; the pass card
-(cover, title, artist; FROM → TO segment; GATE; ARRIVED; tinted VERDICT segment); the track board
+(cover, title, artist; FROM → TO segment; QUEUE; ARRIVED; tinted VERDICT segment); the track board
 with fixed columns (no. | track and length | ends at, with a small cut-off bar against Sift's
 line | LUFS); the decision bar fixed at the bottom, one row. On the list: the board of albums with
 mono figures, a lit row for anything new.

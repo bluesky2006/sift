@@ -207,6 +207,9 @@ try {
     && (await page.locator('#dlist .dname').allTextContents()).join('|') === 'Other — Fine'
     && (await page.locator('#dlist .dwhy').first().textContent()) === 'Every track matches', 'approving lists each album under its decision, with its reason');
   check((await page.locator('#dlist .dwhat').textContent()) === 'The FLAC goes in the bin, and Soularr looks for another copy.', 'and says what each decision does to the files');
+  check(await page.evaluate(() => consequence('refetch', { dupe: true, lidarr_flac: false }).endsWith('nothing will look for another copy')
+    && consequence('refetch', { queue: 'health', lidarr_flac: true }).endsWith('looks for another copy')),
+    'a re-fetch Lidarr-FLAC cannot search for never promises another copy');
   await page.click('#dok');
   await page.waitForTimeout(1500);
   check(calls().some((c) => c.endsWith('apply-staged 2:refetch')), 'only the ticked decision runs');
@@ -716,7 +719,7 @@ try {
   await page.waitForSelector('#tartweb');
   check((await page.locator('#tartweb').textContent()) === 'Edit artwork' && await page.locator('#tart').count() === 0, 'an album offers Edit artwork, and no separate Set artwork');
   await page.setInputFiles('#artfile', { name: 'front.png', mimeType: 'image/png', buffer: Buffer.alloc(2048, 3) });
-  check((await page.locator('#dbody').textContent()).startsWith('front.png (0 MB) becomes the embedded picture in 1 file of Other — Fine'), 'dropping a picture asks first, naming the album and its files');
+  check((await page.locator('#dbody').textContent()).startsWith('front.png (0 MB) goes into 1 file of Other — Fine'), 'dropping a picture asks first, naming the album and its files');
   await page.click('#dok');
   await page.waitForTimeout(1500);
   check(calls().some((c) => / art 2 .*\.png$/.test(c)), 'and the picture is sent for the album on screen');
@@ -793,7 +796,7 @@ try {
   await page.waitForSelector('.artgrid');
   check((await page.locator('.artcand').count()) === 2 && (await page.locator('.artcand.picked figcaption').textContent()).includes('1200 × 1200'),
     'an album\'s page shows each picture found, with its size, the suggestion marked');
-  check((await page.locator('.diag').textContent()).includes('1 smaller one was left out'), 'and says how many smaller ones were left out');
+  check((await page.locator('.diag').textContent()).includes('1 under 1000 px left out'), 'and says how many smaller ones were left out');
   check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'the pictures fit a phone\'s width');
   await page.locator('[data-use="1"]').click();
   check((await page.locator('#dbody').textContent()).includes('3000 × 3000 picture from Apple Music'), 'choosing another asks first, naming its size and source');

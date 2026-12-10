@@ -199,6 +199,8 @@ async function readState(name, fallback) {
 }
 
 // Keys starting with _ hold paths; they never leave the server, at any depth.
+const BAD = 'Something went wrong in Sift. Reload and try again.';
+
 const pub = (v) => Array.isArray(v) ? v.map(pub)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('_')).map(([k, x]) => [k, pub(x)]))
   : v;
@@ -515,7 +517,7 @@ async function handle(req, res) {
     const items = q.items.map((i) => ({
       id: i.id, artist: i.artist, title: i.title, queue: i.queue, reasons: i.reasons,
       cover: i.cover, first_seen: i.first_seen, watch: i.watch, allowed: i.allowed,
-      suspect: i.suspect || null, dupe: !!i.dupe, diagnosis: i.diagnosis || null,
+      suspect: i.suspect || null, dupe: !!i.dupe, lidarr_flac: !!i.lidarr_flac, diagnosis: i.diagnosis || null,
       no_mp3: i.status === 'no_mp3', refetched: i.refetched || null,
       flac: i.flac ? { n: i.flac.tracks.length, fmt: (i.flac.tracks[0] || {}).fmt || '', imported: (i.flac.details || {}).imported || null,
         damaged: i.flac.tracks.filter((t) => t.damaged).length } : null,
@@ -675,7 +677,7 @@ async function handle(req, res) {
 
     if (p === '/api/decide') {
       const id = Number(body.id);
-      if (!Number.isInteger(id) || !DECISIONS.has(body.decision)) return json(res, 400, { error: 'bad decision' });
+      if (!Number.isInteger(id) || !DECISIONS.has(body.decision)) return json(res, 400, { error: BAD });
       const q = await readState('queue.json', { items: [] });
       const item = q.items.find((i) => i.id === id);
       if (!item) return json(res, 404, { error: 'This album is no longer in the queue.' });
@@ -687,7 +689,7 @@ async function handle(req, res) {
         // which release to look for: an index into the list this album offers, nothing else
         const n = (item.releases || []).length;
         if (body.decision !== 'refetch' || !Number.isInteger(body.release) || body.release < 0 || body.release >= n) {
-          return json(res, 400, { error: 'bad release' });
+          return json(res, 400, { error: BAD });
         }
         args.push(releaseArg(item, body.release));
       }
@@ -703,7 +705,7 @@ async function handle(req, res) {
     if (p === '/api/decide-many') {
       // one decision for several albums: ids are integers, each checked against the queue
       if (!MANY.has(body.decision) || !Array.isArray(body.ids) || !body.ids.length || body.ids.length > 500
-        || !body.ids.every(Number.isInteger)) return json(res, 400, { error: 'bad decision' });
+        || !body.ids.every(Number.isInteger)) return json(res, 400, { error: BAD });
       const q = await readState('queue.json', { items: [] });
       const ids = [...new Set(body.ids)].filter((id) => {
         const item = q.items.find((i) => i.id === id);
@@ -734,7 +736,7 @@ async function handle(req, res) {
       } else if (body.tool === 'one_album' && (item.foreign || item.one_album) && typeof body.on === 'boolean') {
         args = ['one-album', String(id), body.on ? 'on' : 'off'];
       }
-      if (!args) return json(res, 400, { error: 'bad track request' });
+      if (!args) return json(res, 400, { error: BAD });
       const label = `${item.artist} — ${item.title}`;
       audit({ event: 'track', id, tool: body.tool, label });
       const j = startJob(body.tool, args, label);
@@ -802,7 +804,7 @@ async function handle(req, res) {
     }
     if (p === '/api/unstage') {
       if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > 1000 || !body.ids.every(Number.isInteger)) {
-        return json(res, 400, { error: 'bad ids' });
+        return json(res, 400, { error: BAD });
       }
       const q = await readState('queue.json', { items: [] });
       const drop = new Set(body.ids);
@@ -813,7 +815,7 @@ async function handle(req, res) {
     if (p === '/api/apply-staged') {
       // the ids to approve; what each one does comes from staged.json, never the request
       if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > 1000 || !body.ids.every(Number.isInteger)) {
-        return json(res, 400, { error: 'bad ids' });
+        return json(res, 400, { error: BAD });
       }
       const q = await readState('queue.json', { items: [] });
       const want = new Set(body.ids);
@@ -840,7 +842,7 @@ async function handle(req, res) {
       // a hand-made Soulseek download: an id from downloads.json and an action from the fixed
       // list; a release is an index into the list that download offers
       const id = Number(body.id);
-      if (!Number.isInteger(id) || !DOWNLOAD_ACTIONS.has(body.action)) return json(res, 400, { error: 'bad request' });
+      if (!Number.isInteger(id) || !DOWNLOAD_ACTIONS.has(body.action)) return json(res, 400, { error: BAD });
       const d = await readState('downloads.json', { items: [] });
       const item = d.items.find((i) => i.id === id);
       if (!item) return json(res, 404, { error: 'That is no longer listed.' });
@@ -849,7 +851,7 @@ async function handle(req, res) {
       const args = ['download', String(id), body.action.replace('_', '-')];
       if (body.action === 'release') {
         const n = (item.releases || []).length;
-        if (!Number.isInteger(body.release) || body.release < 0 || body.release >= n) return json(res, 400, { error: 'bad release' });
+        if (!Number.isInteger(body.release) || body.release < 0 || body.release >= n) return json(res, 400, { error: BAD });
         args.push(String(body.release));
       }
       if (body.action === 'import_anyway') {
@@ -958,7 +960,7 @@ async function handle(req, res) {
     }
     if (p === '/api/settings') {
       const days = body.retention_days;
-      if (!Number.isInteger(days) || days < 0 || days > 3650) return json(res, 400, { error: 'bad setting' });
+      if (!Number.isInteger(days) || days < 0 || days > 3650) return json(res, 400, { error: BAD });
       const next = { ...(await readState('settings.json', {})), retention_days: days || null };
       await writeDurable(path.join(STATE, 'settings.json'), JSON.stringify(next));
       audit({ event: 'settings', retention_days: days });
@@ -978,7 +980,7 @@ async function handle(req, res) {
       // another tab) would otherwise go too, uncounted in the size the question gave
       const shown = body.shown;
       if (!Array.isArray(shown) || shown.length > 10000 || !shown.every((x) => typeof x === 'string' && /^[\w-]{1,40}$/.test(x))) {
-        return json(res, 400, { error: 'bad list' });
+        return json(res, 400, { error: BAD });
       }
       const now = (await readState('bin.json', { entries: [] })).entries.map((e) => e.id);
       if (now.length !== shown.length || !now.every((x) => shown.includes(x))) {

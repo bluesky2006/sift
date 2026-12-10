@@ -618,8 +618,8 @@ def diagnose(item):
     d = None
     if not unmatched and pairs and do.get("shared_ok"):
         d = {"kind": "shared", "suggest": "keep_flac",
-             "text": f"Every file in the MP3 folder matches this FLAC, so the folder is this album even though "
-                     f"Lidarr-MP3 has some of it under another album. Keep FLAC bins the whole folder."}
+             "text": f"Every file in the MP3 folder matches this FLAC, so it is all this album. "
+                     f"Keep FLAC puts the whole MP3 folder in the bin."}
     elif len(flac) < len(mp3) and unmatched:
         names = ", ".join(name(t) for t in unmatched[:3]) + ("…" if len(unmatched) > 3 else "")
         d = {"kind": "missing", "suggest": "refetch",
@@ -1211,6 +1211,7 @@ def jot_cookie():
 
 QUEUE_WORDS = {"ready": "ready", "suspect": "suspect", "different": "different", "lineup": "don't line up",
                "damaged": "damaged", "look": "need a look", "dupes": "duplicates", "health": "library health"}
+QUEUE_ONE = {"lineup": "doesn't line up", "look": "needs a look", "dupes": "duplicate"}
 
 
 def refetch_outcomes(items, told):
@@ -1225,7 +1226,7 @@ def refetch_outcomes(items, told):
         if not i or e["id"] in told or (i.get("first_seen") or "") <= e["at"]:
             continue
         verdict = {"ready": "better: now Ready", "suspect": "worse: suspect again",
-                   "damaged": "worse: damaged again"}.get(i["queue"], f"no better yet ({QUEUE_WORDS.get(i['queue'], i['queue'])})")
+                   "damaged": "worse: damaged again"}.get(i["queue"], f"no better yet ({QUEUE_ONE.get(i['queue']) or QUEUE_WORDS.get(i['queue'], i['queue'])})")
         out.append((e["id"], f"{i['artist']} — {i['title']} came back {verdict}"))
     return out
 
@@ -1246,10 +1247,10 @@ def notify(items):
     if not new or (last and datetime.fromisoformat(last) > datetime.now() - timedelta(days=1)):
         return
     counts = collections.Counter(i["queue"] for i in new)
-    parts = [f"{n} {QUEUE_WORDS.get(q, q)}" for q, n in sorted(counts.items(), key=lambda x: list(QUEUE_WORDS).index(x[0])
+    parts = [f"{n} {n == 1 and QUEUE_ONE.get(q) or QUEUE_WORDS.get(q, q)}" for q, n in sorted(counts.items(), key=lambda x: list(QUEUE_WORDS).index(x[0])
                                                                  if x[0] in QUEUE_WORDS else 99)]
     outcomes = refetch_outcomes(items, set(state.get("refetches", [])))
-    lines = [f"{i['artist']} — {i['title']}" + ("" if i["queue"] == "ready" else f" ({QUEUE_WORDS.get(i['queue'], i['queue'])})")
+    lines = [f"{i['artist']} — {i['title']}" + ("" if i["queue"] == "ready" else f" ({QUEUE_ONE.get(i['queue']) or QUEUE_WORDS.get(i['queue'], i['queue'])})")
              for i in sorted(new, key=lambda i: (i["queue"] != "ready", i["artist"].casefold()))]
     body = lines[:40] + ([f"…and {len(lines) - 40} more"] if len(lines) > 40 else [])
     if outcomes:
@@ -1309,9 +1310,9 @@ def move(src, dst):
     """A rename on the same drive; across drives a checksummed rsync that removes each
     source file only once it has landed."""
     if not os.path.exists(src):
-        raise RuntimeError(f"missing: {src}")
+        raise RuntimeError(f"'{os.path.basename(src)}' is missing")
     if os.path.exists(dst):
-        raise RuntimeError(f"already exists: {dst}")
+        raise RuntimeError(f"'{os.path.basename(dst)}' is already there")
     require_mounted(mount_of(src))
     require_mounted(mount_of(dst))
     os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -1641,27 +1642,27 @@ def undo_problems(entry, entries):
             if o.get("pending") and os.path.exists(o["from"]):
                 continue                          # merged back, or never started
             if not os.path.exists(o["to"]):
-                problems.append(f"missing: {o['to']}")
+                problems.append(f"'{os.path.basename(o['to'])}' is no longer where Sift put it")
             elif os.path.exists(o["from"]):
-                problems.append(f"already exists: {o['from']}")
+                problems.append(f"'{os.path.basename(o['from'])}' is already back in its old place")
         elif o["op"] == "retag":
             tos = {c["to"] for c in o["changes"]}
             for c in o["changes"]:
                 if not os.path.isfile(os.path.join(o["dir"], c["to"])):
-                    problems.append(f"missing: {os.path.join(o['dir'], c['to'])}")
+                    problems.append(f"'{c['to']}' is missing")
                 elif c["from"] not in tos and os.path.exists(os.path.join(o["dir"], c["from"])):
-                    problems.append(f"already exists: {os.path.join(o['dir'], c['from'])}")
+                    problems.append(f"'{c['from']}' is already there")
         elif o["op"] == "embed":
             for f in o["files"]:
                 if not os.path.isfile(f["file"]):
-                    problems.append(f"missing: {f['file']}")
+                    problems.append(f"'{os.path.basename(f['file'])}' is missing")
                 for k in f["kept"]:
                     kp = k if isinstance(k, str) else k["file"]
                     if not os.path.isfile(kp):
-                        problems.append(f"missing: {kp}")
+                        problems.append(f"the old picture '{os.path.basename(kp)}' is missing")
         elif o["op"] == "id3v1":
             if not os.path.isfile(o["file"]):
-                problems.append(f"missing: {o['file']}")
+                problems.append(f"'{os.path.basename(o['file'])}' is missing")
             elif has_id3v1(o["file"]) and not tag_is_back(o):
                 problems.append(f"already has a tag on the end: {o['file']}")
     return problems
@@ -1958,9 +1959,9 @@ def retag(folder, changes):
     froms = {c["from"] for c in changes}
     for c in changes:
         if not os.path.isfile(os.path.join(folder, c["from"])):
-            raise RuntimeError(f"missing: {c['from']}")
+            raise RuntimeError(f"'{os.path.basename(c['from'])}' is missing")
         if c["to"] not in froms and os.path.exists(os.path.join(folder, c["to"])):
-            raise RuntimeError(f"already exists: {c['to']}")
+            raise RuntimeError(f"'{os.path.basename(c['to'])}' is already there")
     renames = [(c["from"], f".sift-tmp-{n}") for n, c in enumerate(changes)] \
         + [(f".sift-tmp-{n}", c["to"]) for n, c in enumerate(changes)]
     done = []
