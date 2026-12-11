@@ -14,6 +14,7 @@
     sift.py downloads                  list slskd's hand-made downloads, write downloads.json
     sift.py want-search TERMS          look an album up on MusicBrainz via Lidarr-FLAC, write want-search.json
     sift.py want-add SEARCH N          put result N of that search on Soularr's wanted list (Undo unmonitors)
+    sift.py want-clear ALBUM_ID        shell only: take a Lidarr-FLAC album off the returned ledger and Soularr's denylist (Undo puts both back)
     sift.py want-retry ID              take a wanted album off Soularr's failed-import denylist (Undo puts it back)
     sift.py unwant ID                  take a Lidarr-FLAC album off Soularr's wanted list (unmonitor; Undo re-monitors)
     sift.py download ID ACTION         import | import-anyway | add | keep | keep-find | bin | release N, for a listed download
@@ -2737,6 +2738,21 @@ def want_album(decision, item):
     log(f"{decision_name(decision).lower()}: {item['artist']} — {item['title']} (Lidarr-FLAC album {item['id']})")
 
 
+def want_clear(album_id):
+    """Take a Lidarr-FLAC album off the two lists that make Soularr pass it over, as Add an
+    album does: Sift's returned ledger and Soularr's failed-import denylist. A bin entry, so
+    Undo puts both back. Monitoring is left as it is (want.mjs add sets it)."""
+    with Lock():
+        a = lidarr("flac", f"/album/{album_id}")
+        en = Entry("want", {"id": album_id, "artist": a["artist"]["artistName"], "title": a["title"]})
+        k = str(album_id)
+        en.ledger("returned", k, None)
+        if k in load_record(CONF["denylist"], {}):
+            en.ledger("denylist", k, None)
+        save_entry(en.d)
+    log(f"wanted: {a['artist']['artistName']} — {a['title']} (Lidarr-FLAC album {album_id})")
+
+
 def want_retry(album_id):
     """Try again for a wanted album Soularr skips since its download failed to import."""
     with Lock():
@@ -3464,6 +3480,8 @@ def main():
             want_search(a[1].strip())
         elif len(a) == 3 and a[0] == "want-add" and a[1].isdigit() and a[2].isdigit():
             want_add(int(a[1]), int(a[2]))
+        elif len(a) == 2 and a[0] == "want-clear" and a[1].isdigit():
+            want_clear(int(a[1]))
         elif len(a) == 2 and a[0] == "want-retry" and a[1].isdigit():
             want_retry(int(a[1]))
         elif len(a) == 2 and a[0] == "unwant" and a[1].isdigit():

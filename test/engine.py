@@ -1629,6 +1629,19 @@ check(entry["decision"] == "retry" and load(S.CONF["denylist"]) == {} and "77" i
 S.lidarr = real_lidarr
 r = sift("undo", entry["id"])
 check(r.returncode == 0 and load(S.CONF["denylist"]) == {"77": {"album_id": 77}}, "and Undo puts it back on the denylist")
+# want-clear (what want.mjs add runs): off the returned ledger and the denylist, as a bin entry Undo reverses
+json.dump({"88": {"mbid": "mb-new", "artist": "Fresh Face", "album": "New One"}}, open(S.CONF["returned"], "w"))
+json.dump({"88": {"album_id": 88, "failed_at": "2026-12-01"}, "5": {"album_id": 5}}, open(S.CONF["denylist"], "w"))
+S.lidarr = lambda inst, path, method="GET", body=None: ({"title": "New One", "artist": {"artistName": "Fresh Face"}}
+    if path == "/album/88" else real_lidarr(inst, path, method, body))
+S.want_clear(88)
+S.lidarr = fake_lidarr
+entry = load(f"{STATE}/bin.json")["entries"][-1]
+check(entry["decision"] == "want" and "88" not in load(S.CONF["returned"]) and list(load(S.CONF["denylist"])) == ["5"],
+      "want-clear takes the album off the returned ledger and the denylist, as a bin entry")
+r = sift("undo", entry["id"])
+check(r.returncode == 0 and load(S.CONF["returned"])["88"]["mbid"] == "mb-new" and load(S.CONF["denylist"])["88"]["failed_at"] == "2026-12-01",
+      "and Undo puts both back")
 
 shutil.rmtree(T)
 print(f"\n{'all passed' if not failures else f'{failures} FAILED'}")

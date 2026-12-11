@@ -147,7 +147,8 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
 
 Every decision is recorded step by step in `bin.json`, so **Undo** reverses it exactly:
 files, monitoring and ledger entries. Bins are `/mnt/roon-music/Sift-bin` and
-`/mnt/roon-data/Sift-bin`, so a move into the bin stays on the same drive and is instant.
+`/mnt/roon-data/Sift-bin`, so a move into the bin stays on the same drive and is instant. Slskd's downloads
+(`/DATA/AppData/slskd`) have a third, `/DATA/AppData/slskd/Sift-bin`, on the root disk, so it has no mount to check.
 **Empty bin** asks for the password again and is the only delete. It leaves any entry with a move still to finish (an album split between folders): undo those first.
 
 Undo checks everything first and changes nothing if it can't finish: a file already back in
