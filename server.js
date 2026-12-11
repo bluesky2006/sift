@@ -19,6 +19,7 @@ const { Artwork } = require('./lib/artwork');
 const PORT = Number(process.env.PORT || 8305);
 // Loopback plus the tailnet address, never 0.0.0.0, same as Switchboard.
 const HOSTS = (process.env.HOSTS || '127.0.0.1').split(',').map((h) => h.trim()).filter(Boolean);
+if (HOSTS.some((h) => ['', '0.0.0.0', '::'].includes(h.trim()))) throw new Error('refusing to bind every interface; list addresses in HOSTS');
 const PUBLIC = path.join(__dirname, 'public');
 const STATE = process.env.SIFT_STATE || path.join(process.env.HOME, '.local/state/sift');
 const ENGINE = path.join(__dirname, 'bin', 'sift.py');
