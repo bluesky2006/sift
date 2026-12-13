@@ -163,6 +163,50 @@ check(r.returncode == 0 and sift("undo", e4["id"]).returncode == 0 and load(f"{S
 os.remove(f"{STATE}/wanted.json")
 write_queue()
 
+def keep4_then_undo():
+    """Keep FLAC on album 4 (no MP3 behind it), then Undo; returns (resolve result, its bin entry)."""
+    r = sift("resolve", "4", "keep_flac")
+    e = load(f"{STATE}/bin.json")["entries"][-1]
+    check(r.returncode == 0 and os.path.isfile(f"{MUSIC}/FLAC/Art4/Lone/01.flac"), "the album moves into the library")
+    check(sift("undo", e["id"]).returncode == 0 and snapshot() == before4, "undo puts it back")
+    write_queue()
+    return r, e
+
+print("an album Soularr fetched, kept from the queue, is listed as kept from the queue")
+r = sift("resolve", "4", "keep_flac")
+got = load(f"{STATE}/added.json", [])
+check(r.returncode == 0 and [e["how"] for e in got] == ["queue"], "listed with way in 'queue'")
+sift("undo", load(f"{STATE}/bin.json")["entries"][-1]["id"])
+write_queue()
+
+print("an album brought in by Downloads → Import is listed as an import")
+bins = load(f"{STATE}/bin.json")
+bins["entries"].append({"id": "imp4", "decision": "import", "ops": [{"op": "import", "inst": "flac", "album": 4}]})
+json.dump(bins, open(f"{STATE}/bin.json", "w"))
+r = sift("resolve", "4", "keep_flac")
+check(r.returncode == 0 and [e["how"] for e in load(f"{STATE}/added.json", [])] == ["import"], "listed with way in 'import'")
+sift("undo", load(f"{STATE}/bin.json")["entries"][-1]["id"])
+bins = load(f"{STATE}/bin.json")
+bins["entries"] = [e for e in bins["entries"] if e["id"] != "imp4"]
+json.dump(bins, open(f"{STATE}/bin.json", "w"))
+write_queue()
+
+print("a damaged added.json doesn't stop the album moving")
+open(f"{STATE}/added.json", "w").write("{broken")
+r, e = keep4_then_undo()
+check(not any(o["op"] == "added" for o in e["ops"]) and open(f"{STATE}/added.json").read() == "{broken",
+      "the list is left alone and the bin entry has no 'added' step")
+os.remove(f"{STATE}/added.json")
+
+print("an album already on the list keeps its entry when the keep is undone")
+listed = [{"artist": "Art4", "title": "Lone", "date": "2026-11-01T00:00:00", "how": "hand", "mbid": None,
+           "_dest": f"{MUSIC}/FLAC/Art4/Lone"}]
+json.dump(listed, open(f"{STATE}/added.json", "w"))
+r, e = keep4_then_undo()
+check(not any(o["op"] == "added" for o in e["ops"]) and load(f"{STATE}/added.json") == listed,
+      "the earlier entry stays, unchanged")
+os.remove(f"{STATE}/added.json")
+
 print("keep MP3 on a damaged hold")
 write_queue()
 r = sift("resolve", "2", "keep_mp3")
