@@ -64,5 +64,26 @@ try:
 except json.JSONDecodeError:
     check(open(P).read() == "{broken", "a damaged added.json is never overwritten")
 
+# backfill from the ledger: new albums only, real dates, idempotent, dry run writes nothing
+L, B = f"{T}/flac-migrated.json", f"{T}/backfill.json"
+with open(L, "w") as f:
+    json.dump({
+        "1": dict(artist="Up", title="Grade", dest="/m/FLAC/Up/Grade (1999)", done="2026-09-16T14:07:33",
+                  mbid="mb-up", mp3_dirs=["/m/MP3/Up/Grade"], status="retire"),
+        "2": dict(artist="Neu", title="Album", dest="/m/FLAC/Neu/Album (2024)", done="2026-10-15T03:11:14",
+                  mbid="mb-neu", mp3_dirs=[], status="sift_keep_flac"),
+        "3": dict(artist="Neu", title="Other", dest="/m/FLAC/Neu/Other (2020)", done="2026-11-02T09:00:00",
+                  mbid=None, mp3_dirs=[], status="no_mp3"),
+    }, f)
+added.add("Neu", "Album", "import", "/m/FLAC/Neu/Album (2024)", date="2026-10-15T03:11:20", mbid="mb-neu", path=B)
+check(added.backfill(L, B, dry=True) == (1, 2) and len(added.load(B)) == 1, "dry run counts 1 of 2 new, writes nothing")
+check(added.backfill(L, B) == (1, 2), "backfill adds the one album not yet listed")
+got = added.newest(B)
+check([(e["title"], e["date"], e["how"]) for e in got] == [("Other", "2026-11-02T09:00:00", "ledger"),
+                                                           ("Album", "2026-10-15T03:11:20", "import")],
+      "ledger date kept, an album already listed keeps its own entry")
+check(all(e["artist"] != "Up" for e in got), "an upgrade (mp3_dirs set) is left out")
+check(added.backfill(L, B) == (0, 2) and len(added.load(B)) == 2, "running it again adds nothing")
+
 print("all passed" if not failures else f"{failures} FAILED")
 sys.exit(1 if failures else 0)

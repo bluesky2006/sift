@@ -86,3 +86,38 @@ def remove(dest, path=ADDED):
         if len(kept) < len(entries):
             _save(path, kept)
     return len(kept) < len(entries)
+
+
+def from_ledger(ledger):
+    """flac-migrated.json's new albums (no mp3_dirs: not an upgrade), dated when they moved in."""
+    return [dict(artist=r["artist"], title=r["title"], how="ledger", dest=r["dest"], date=r["done"], mbid=r.get("mbid"))
+            for r in ledger.values() if not r.get("mp3_dirs")]
+
+
+def backfill(ledger_path, path=ADDED, dry=False):
+    """Add the ledger's new albums to added.json. Safe to run again: listed albums are skipped.
+    Returns (new, total); a dry run writes nothing."""
+    with open(ledger_path) as f:
+        albums = from_ledger(json.load(f))
+    if not dry:
+        return add_many(albums, path), len(albums)
+    seen = load(path)
+    for e in map(lambda a: _entry(**a), albums):
+        if not _known(seen, e):
+            seen.append(e)
+    return len(seen) - len(load(path)), len(albums)
+
+
+if __name__ == "__main__":
+    import argparse
+    p = argparse.ArgumentParser(description="Backfill added.json from flac-migrated.json (new albums only, not upgrades).")
+    p.add_argument("cmd", choices=["backfill"])
+    p.add_argument("--dry-run", action="store_true", help="count what would be added, write nothing")
+    p.add_argument("--ledger", help="flac-migrated.json (default: flac_migrate.MIGRATED)")
+    p.add_argument("--to", default=ADDED, help="added.json to write")
+    a = p.parse_args()
+    if not a.ledger:
+        import flac_migrate
+        a.ledger = flac_migrate.MIGRATED
+    new, total = backfill(a.ledger, a.to, a.dry_run)
+    print(f"{total} new albums in the ledger, {new} {'would be added' if a.dry_run else 'added'} to {a.to}")
