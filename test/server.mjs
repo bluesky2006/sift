@@ -129,6 +129,7 @@ for (let i = 0; i < 50; i++) {
 try {
   console.log('signed out');
   check((await req('/api/state')).status === 401, 'state needs a session');
+  check((await req('/api/added')).status === 401 && (await req('/api/added/cover/0')).status === 401, 'Recently added needs a session');
   check((await req('/api/audio/1/flac/0')).status === 401, 'audio needs a session');
   check((await req('/app')).status === 302, 'app redirects to sign-in');
   check((await req('/api/state', { headers: { Cookie: 'sift_sid=%' } })).status === 401, 'a malformed cookie is no session, not a server error');
@@ -364,6 +365,40 @@ try {
   check(nocover.status === 200 && nocover.headers.get('content-type') === 'image/gif', 'one with no real MusicBrainz id gets the blank picture, and nothing is fetched');
   check((await req('/api/want/cover/1/1')).status === 404 && (await req('/api/want/cover/1765000000000/9')).status === 404,
     'and only a result of the current search is served');
+
+  console.log('recently added');
+  check((await (await req('/api/added')).json()).items.length === 0, 'no added.json is an empty list');
+  fs.mkdirSync(path.join(MUSIC, 'Hand/Made'), { recursive: true });
+  fs.writeFileSync(path.join(MUSIC, 'Hand/Made/back.jpg'), 'back');
+  fs.writeFileSync(path.join(MUSIC, 'Hand/Made/Cover.png'), 'pngcover');
+  fs.mkdirSync(path.join(T, 'outside'), { recursive: true });
+  fs.writeFileSync(path.join(T, 'outside/cover.jpg'), 'secretpic');
+  fs.symlinkSync(path.join(T, 'outside'), path.join(MUSIC, 'Hand/Linked'));
+  fs.writeFileSync(path.join(STATE, 'added.json'), JSON.stringify([
+    { artist: 'Old', title: 'First', date: '2026-10-01T10:00:00', how: 'ledger', mbid: null, _dest: path.join(MUSIC, 'Hand/Made') },
+    { artist: 'New', title: 'Latest', date: '2026-12-12T09:00:00', how: 'add', mbid: '0b6b4ba0-d9d4-4d2b-9a9c-5c2c4d1b0a11', _dest: '/secret/FLAC/New/Latest' },
+    { artist: 'Mid', title: 'Escapes', date: '2026-11-05T08:00:00', how: 'keep', mbid: null, _dest: path.join(MUSIC, 'Hand/Linked') },
+    { artist: 'Far', title: 'Away', date: '2026-11-01T08:00:00', how: 'hand', mbid: null, _dest: path.join(T, 'outside') }]));
+  const ad = await req('/api/added');
+  const adt = await ad.text(), adj = JSON.parse(adt);
+  check(ad.status === 200 && adj.items.map((i) => i.title).join() === 'Latest,Escapes,Away,First', 'added albums come newest first');
+  check(!adt.includes('/secret') && !adt.includes(MUSIC) && !adt.includes(T) && !adt.includes('_dest') && !adt.includes('Hand/'),
+    'and no path, whole or part, reaches the browser');
+  check(adj.items.every((i) => Object.keys(i).sort().join() === 'artist,cover,date,how,id,mbid,title' && i.cover.startsWith(`/api/added/cover/${i.id}?`)),
+    'each has its name, date, how it came, and a cover URL by id');
+  const ac = await req(adj.items[0].cover);
+  check(ac.status === 200 && (await ac.text()) === 'jpegbytes', "one with a MusicBrainz id gets the Cover Art Archive's kept cover");
+  const fc = await req(adj.items[3].cover);
+  check(fc.status === 200 && fc.headers.get('content-type') === 'image/png' && (await fc.text()) === 'pngcover', 'one without gets its folder picture, cover first');
+  for (const i of [1, 2]) {
+    const oc = await req(adj.items[i].cover);
+    check(oc.status === 200 && oc.headers.get('content-type') === 'image/gif', `a folder outside the music roots gives the blank picture (${adj.items[i].title})`);
+  }
+  check((await req('/api/added/cover/9')).status === 404 && (await req('/api/added/cover/x')).status === 404, 'an unknown id is not found');
+  fs.writeFileSync(path.join(STATE, 'added.json'), '[{"artist": "half');
+  check((await req('/api/added')).status === 500, 'a damaged added.json is an error, not an empty list');
+  fs.rmSync(path.join(STATE, 'added.json'));
+
   check((await req('/api/want/add', { method: 'POST', body: { search: 1, n: 0 }, csrf })).status === 400
     && (await req('/api/want/add', { method: 'POST', body: { search: 1765000000000, n: 2 }, csrf })).status === 400
     && (await req('/api/want/add', { method: 'POST', body: { search: 1765000000000, n: 'mb-x' }, csrf })).status === 400,

@@ -173,6 +173,46 @@ const STATIC = new Set(['/app.js', '/style.css', '/login.js', '/icon.svg', '/che
   // self-hosted, so no font host is ever asked (the CSP allows fonts from here only)
   '/fonts/public-sans-latin.woff2', '/fonts/public-sans-latin-ext.woff2', '/fonts/jetbrains-mono-latin.woff2', '/fonts/jetbrains-mono-latin-ext.woff2']);
 
+// a 1x1 transparent GIF for "no cover": the page swaps it for its empty square (a 404 would log an error)
+const noCover = (res) => send(res, 200, Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
+  { 'Content-Type': 'image/gif', 'Cache-Control': 'private, max-age=86400' });
+
+// A release group's cover from the Cover Art Archive, fetched on first view and kept by MusicBrainz id;
+// an empty file remembers there is none. `fallback` answers when there is none to be had.
+// shortcut: covers/s-*.jpg are never pruned (~20 KB each); prune if it grows
+async function caaCover(res, mbid, fallback = () => noCover(res)) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(mbid || '')) return fallback();
+  const file = path.join(STATE, 'covers', `s-${mbid}.jpg`);
+  let data = await fsp.readFile(file).catch(() => null);
+  if (!data) {
+    const r = await fetch(`https://coverartarchive.org/release-group/${mbid}/front-250`,
+      { headers: { 'User-Agent': 'Sift/1.0 (a personal music library tool on roon)' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+    const ok = r && r.ok && /^image\//.test(r.headers.get('content-type') || '');
+    if (!ok && !(r && r.status === 404)) return fallback();      // the archive is down or slow: ask again next time
+    data = ok ? Buffer.from(await r.arrayBuffer()) : Buffer.alloc(0);
+    await fsp.mkdir(path.dirname(file), { recursive: true });
+    await fsp.writeFile(file, data);
+  }
+  if (!data.length) return fallback();
+  return send(res, 200, data, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' });
+}
+
+// The picture in an album's folder (cover/folder/front first), only inside the music roots.
+// shortcut: served as it is, so a 15 MB scan is sent whole; shrink through the engine if pages crawl
+async function folderCover(req, res, dir) {
+  const real = await fsp.realpath(String(dir || '')).catch(() => null);
+  const names = real && AUDIO_ROOTS.some((r) => real.startsWith(r + '/')) ? await fsp.readdir(real).catch(() => []) : [];
+  const pics = names.filter((n) => /\.(jpe?g|png)$/i.test(n))
+    .sort((x, y) => (!/^(cover|folder|front)/i.test(x) - !/^(cover|folder|front)/i.test(y)) || x.localeCompare(y));
+  if (!pics.length) return noCover(res);
+  const file = await fsp.realpath(path.join(real, pics[0])).catch(() => null);
+  if (!file || !file.startsWith(real + '/')) return noCover(res);
+  const st = await fsp.stat(file);
+  const etag = etagOf(st);
+  if (notModified(req, res, etag)) return;
+  return send(res, 200, await fsp.readFile(file), { 'Content-Type': /\.png$/i.test(file) ? 'image/png' : 'image/jpeg', 'Cache-Control': REVALIDATE, ETag: etag });
+}
+
 async function serveStatic(res, name) {
   try {
     const body = await fsp.readFile(path.join(PUBLIC, name));
@@ -624,33 +664,31 @@ async function handle(req, res) {
     } catch { return send(res, 404, 'not found'); }
   }
 
-    // a search result's cover: named by the search and its place in it, fetched from the Cover Art Archive on
-  // first view and kept by MusicBrainz id. shortcut: covers/s-*.jpg are never pruned (~20 KB each); prune if it grows
+  // a search result's cover: named by the search and its place in it
   if ((m = /^\/api\/want\/cover\/(\d+)\/(\d+)$/.exec(p)) && req.method === 'GET') {
     const s = await readState('want-search.json', { items: [] });
     const item = Number(m[1]) === s.id && s.items[Number(m[2])];
     if (!item) return send(res, 404, 'not found');
-    // no cover to be had: a 1x1 transparent GIF the page swaps for its empty square (a 404 would log an error),
-    // remembered as an empty file so the archive isn't asked again
-    const none = () => send(res, 200, Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
-      { 'Content-Type': 'image/gif', 'Cache-Control': 'private, max-age=86400' });
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(item._mbid)) return none();
-    const file = path.join(STATE, 'covers', `s-${item._mbid}.jpg`);
-    let data = await fsp.readFile(file).catch(() => null);
-    if (!data) {
-      const r = await fetch(`https://coverartarchive.org/release-group/${item._mbid}/front-250`,
-        { headers: { 'User-Agent': 'Sift/1.0 (a personal music library tool on roon)' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
-      const ok = r && r.ok && /^image\//.test(r.headers.get('content-type') || '');
-      if (!ok && !(r && r.status === 404)) return none();      // the archive is down or slow: ask again next time
-      data = ok ? Buffer.from(await r.arrayBuffer()) : Buffer.alloc(0);
-      await fsp.mkdir(path.dirname(file), { recursive: true });
-      await fsp.writeFile(file, data);
-    }
-    if (!data.length) return none();
-    return send(res, 200, data, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' });
+    return caaCover(res, item._mbid);
   }
 
-if ((m = /^\/api\/spectrum\/(d?\d+)\/(flac|mp3)\/(\d+)$/.exec(p)) && req.method === 'GET') {
+  // Recently added (added.json): albums Simon brought in himself, newest first. id is the
+  // album's place in the file, which only grows; an Undo can take one out and shift the rest,
+  // so the cover URL also carries the date, and a cached cover is never shown for the wrong album.
+  if (p === '/api/added' && req.method === 'GET') {
+    const list = (await readState('added.json', [])).map((e, id) =>
+      ({ id, ...pub(e), cover: `/api/added/cover/${id}?d=${encodeURIComponent(e.date)}` }));
+    return json(res, 200, { items: list.sort((x, y) => String(y.date).localeCompare(String(x.date))) });
+  }
+  // its cover: the Cover Art Archive's by MusicBrainz id, else a picture in the album's folder
+  if ((m = /^\/api\/added\/cover\/(\d+)$/.exec(p)) && req.method === 'GET') {
+    const e = (await readState('added.json', []))[Number(m[1])];
+    if (!e) return send(res, 404, 'not found');
+    if (e.mbid) return caaCover(res, e.mbid, () => folderCover(req, res, e._dest));
+    return folderCover(req, res, e._dest);
+  }
+
+  if ((m = /^\/api\/spectrum\/(d?\d+)\/(flac|mp3)\/(\d+)$/.exec(p)) && req.method === 'GET') {
     const file = await trackFile(m[1], m[2], m[3]);
     if (!file) return send(res, 404, 'not found');
     const src = await fsp.stat(file).catch(() => null);

@@ -75,6 +75,10 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   import, Add an album or Soularr) and on Keep as is; the bin entry's `added` step takes it
   off again on Undo. `python3 bin/added.py backfill [--dry-run]` adds the ledger's new albums
   (entries with no `mp3_dirs`), dated by when each moved in; running it again adds nothing.
+  The server reads it for `GET /api/added` (newest first: id, artist, title, date, how, mbid and
+  a cover URL; never `_dest`) and `GET /api/added/cover/ID`, which serves the Cover Art Archive's
+  cover by MusicBrainz id (kept in `covers/s-<mbid>.jpg`), else a picture in the album's folder
+  if it lies inside the music roots, else a blank one.
 - `~/.local/state/sift/`: `queue.json`, `bin.json`, `overrides.json`, `history.json` (what left
   the bin: emptied, undone, failed in a batch), `notify.json` (the last jot), `covers/`,
   `spectra/`, `sift.log`, `audit.log`, `health.json`, `artwork.json` (library albums with no
