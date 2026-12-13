@@ -68,11 +68,14 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   first visit and changed from ⋯ > Change password. Bound to `127.0.0.1` and the tailnet address only.
 - `bin/sift.py`: the engine. It builds the queue and carries out decisions. Classification is
   `bin/flac_migrate.py`'s `build_plan()`, the same code the migration used.
+- `bin/added.py`: `added.json`, the permanent list of albums Simon added himself (not FLAC
+  upgrades), for the Recently added page. Append-only apart from Undo, one entry per folder or
+  MusicBrainz id, written atomically under its own lock. Separate from `flac-migrated.json`.
 - `~/.local/state/sift/`: `queue.json`, `bin.json`, `overrides.json`, `history.json` (what left
   the bin: emptied, undone, failed in a batch), `notify.json` (the last jot), `covers/`,
   `spectra/`, `sift.log`, `audit.log`, `health.json`, `artwork.json` (library albums with no
   artwork), `artwork/` (pictures found online, and the searches), `settings.json`, `staged.json` (decisions
-  waiting for approval), `refetched.json` (library albums refetched from Library health and
+  waiting for approval), `added.json` (albums added by hand, see `bin/added.py`), `refetched.json` (library albums refetched from Library health and
   the copies they replaced), `pending/` (decisions in
   progress), the `lock` files and the two cron logs.
 - Cron runs `sift.py check` every 30 minutes (at :25 and :55), just after `soularr_maintenance.py`.
