@@ -1825,12 +1825,7 @@ function renderWant() {
       <span class="badges">${[r.type, r.more, r.year].filter(Boolean).map((b) => `<span class="badge">${esc(b)}</span>`).join('')}${r.note ? `<span class="rreason">${esc(r.note)}</span>` : ''}</span></span>
       ${r.wanted ? '<span class="badge">Already wanted</span>' : `<button class="small" data-want="${n}">${ic('plus')}Look for it</button>`}</div>`).join('')}</div>`
       : '<p class="empty">MusicBrainz has nothing by that name. Try fewer words.</p>';
-    // no cover on the Cover Art Archive: the same empty square as elsewhere
-    $('wantlist').querySelectorAll('img.thumb').forEach((img) => {
-      const empty = () => { const e = document.createElement('span'); e.className = 'thumb none'; img.replaceWith(e); };
-      img.onerror = empty;
-      img.onload = () => { if (img.naturalWidth <= 1) empty(); };       // the server's "no cover"
-    });
+    noCover($('wantlist'));
     $('wantlist').querySelectorAll('[data-want]').forEach((b) => {
       b.onclick = async () => {
         const r = f.items[Number(b.dataset.want)];
@@ -1853,6 +1848,15 @@ function renderWant() {
     if ($('wantgo')) $('wantgo').disabled = false;
   };
   if (!wantFound) $('wantterm').focus();
+}
+
+// a cover that fails, or is the server's 1-pixel "no cover", becomes the same empty square as elsewhere
+function noCover(root) {
+  root.querySelectorAll('img.thumb').forEach((img) => {
+    const empty = () => { const e = document.createElement('span'); e.className = 'thumb none'; img.replaceWith(e); };
+    img.onerror = empty;
+    img.onload = () => { if (img.naturalWidth <= 1) empty(); };
+  });
 }
 
 // ---- recently added ------------------------------------------------------------
@@ -1882,12 +1886,7 @@ async function renderAdded() {
         <span class="rtext"><span class="rtitle">${esc(a.artist)} — ${esc(a.title)}</span>
         <span class="rreason">${esc(HOW_WORDS[a.how] || a.how)} · ${day(a.date)}</span></span></div>`).join('')}</div>`).join('')
     : '<p class="empty">Nothing added yet. Albums you add, import or keep with no MP3 behind them show up here.</p>'}`;
-  // no cover anywhere: the same empty square as elsewhere
-  view.querySelectorAll('img.thumb').forEach((img) => {
-    const empty = () => { const e = document.createElement('span'); e.className = 'thumb none'; img.replaceWith(e); };
-    img.onerror = empty;
-    img.onload = () => { if (img.naturalWidth <= 1) empty(); };       // the server's "no cover"
-  });
+  noCover(view);
 }
 
 // ---- history -----------------------------------------------------------------

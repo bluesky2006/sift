@@ -395,6 +395,8 @@ try {
     check(oc.status === 200 && oc.headers.get('content-type') === 'image/gif', `a folder outside the music roots gives the blank picture (${adj.items[i].title})`);
   }
   check((await req('/api/added/cover/9')).status === 404 && (await req('/api/added/cover/x')).status === 404, 'an unknown id is not found');
+  check((await req(`/api/added/cover/${adj.items[0].id}?d=2020-01-01T00:00:00`)).status === 404
+    && (await req(`/api/added/cover/${adj.items[0].id}`)).status === 404, "a cover URL whose date isn't that album's is not found");
   fs.writeFileSync(path.join(STATE, 'added.json'), '[{"artist": "half');
   check((await req('/api/added')).status === 500, 'a damaged added.json is an error, not an empty list');
   fs.rmSync(path.join(STATE, 'added.json'));

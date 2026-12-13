@@ -683,7 +683,7 @@ async function handle(req, res) {
   // its cover: the Cover Art Archive's by MusicBrainz id, else a picture in the album's folder
   if ((m = /^\/api\/added\/cover\/(\d+)$/.exec(p)) && req.method === 'GET') {
     const e = (await readState('added.json', []))[Number(m[1])];
-    if (!e) return send(res, 404, 'not found');
+    if (!e || url.searchParams.get('d') !== e.date) return send(res, 404, 'not found');   // shifted by an Undo
     if (e.mbid) return caaCover(res, e.mbid, () => folderCover(req, res, e._dest));
     return folderCover(req, res, e._dest);
   }

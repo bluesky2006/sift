@@ -3066,7 +3066,7 @@ def download_keep(item, find=False):
     album = flac_wanted(item) if find else None   # before anything moves: it can refuse
     en = Entry("keep_download", {"id": item["id"], "artist": item["artist"], "title": item["title"]})
     en.move(item["_dir"], dest)
-    en.arrived(item["artist"] or os.path.basename(os.path.dirname(dest)), item["title"] or os.path.basename(dest), "keep", dest)
+    en.arrived(item["artist"], item["title"], "keep", dest)   # keep_dest refuses an album with no artist or title
     if album:
         en.ledger("returned", str(album), None)   # or Soularr would pass it over
         if str(album) in load_record(CONF["denylist"], {}):
