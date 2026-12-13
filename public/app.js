@@ -1855,6 +1855,41 @@ function renderWant() {
   if (!wantFound) $('wantterm').focus();
 }
 
+// ---- recently added ------------------------------------------------------------
+// Albums Simon brought in himself (added.json), newest first, a board per week. FLAC
+// upgrades of MP3s are never in the list, so this is what Roon's Recently Added buries.
+
+const HOW_WORDS = { add: 'Add an album', import: 'Imported from Downloads', keep: 'Kept as is from Downloads',
+  queue: 'Kept from the queue', hand: 'Copied in by hand', ledger: 'New album, no MP3 before' };
+// the Monday of an album's week, as "7 Dec 2026"
+const weekOf = (iso) => { const d = new Date(iso); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return day(d); };
+
+async function renderAdded() {
+  document.title = 'Recently added · Sift';
+  let items;
+  try { ({ items } = await api('/api/added')); } catch (e) { view.innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
+  if (location.hash !== '#/added') return;
+  const weeks = [];
+  for (const a of items) {
+    const w = weekOf(a.date);
+    if (!weeks.length || weeks[weeks.length - 1][0] !== w) weeks.push([w, []]);
+    weeks[weeks.length - 1][1].push(a);
+  }
+  view.innerHTML = `<div class="qhead"><h2>Recently added <span class="count">${items.length}</span></h2></div>
+    <p class="blurb">Albums you brought in yourself, newest first. FLAC upgrades of albums you had as MP3 are left out.</p>
+    ${weeks.length ? weeks.map(([w, list]) => `<div class="board"><div class="bandhead"><span>Week of ${w}</span><span>${list.length} ${list.length === 1 ? 'album' : 'albums'}</span></div>
+      ${list.map((a) => `<div class="row addedrow"><img class="thumb" src="${esc(a.cover)}" alt="" loading="lazy">
+        <span class="rtext"><span class="rtitle">${esc(a.artist)} — ${esc(a.title)}</span>
+        <span class="rreason">${esc(HOW_WORDS[a.how] || a.how)} · ${day(a.date)}</span></span></div>`).join('')}</div>`).join('')
+    : '<p class="empty">Nothing added yet. Albums you add, import or keep with no MP3 behind them show up here.</p>'}`;
+  // no cover anywhere: the same empty square as elsewhere
+  view.querySelectorAll('img.thumb').forEach((img) => {
+    const empty = () => { const e = document.createElement('span'); e.className = 'thumb none'; img.replaceWith(e); };
+    img.onerror = empty;
+    img.onload = () => { if (img.naturalWidth <= 1) empty(); };       // the server's "no cover"
+  });
+}
+
 // ---- history -----------------------------------------------------------------
 
 const OUTCOME = { bin: ['In the bin', ''], undone: ['Undone', 'muted'], emptied: ['Deleted for good', ''], failed: ['Failed', 'bad'] };
@@ -1959,6 +1994,7 @@ function route() {
   if (h === '#/bin') return renderBin();
   if (h === '#/history') return renderHistory();
   if (h === '#/want') return renderWant();
+  if (h === '#/added') return renderAdded();
   return renderList();
 }
 

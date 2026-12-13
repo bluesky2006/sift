@@ -105,6 +105,11 @@ fs.writeFileSync(path.join(STATE, 'downloads.json'), JSON.stringify({ checked: n
     release: null, files: [{ mapped: false, tracks: '', why: ["Couldn't find similar album"] }] },
   _dir: MEDIA, _files: [path.join(MEDIA, 'a.flac')],
 }] }));
+// Recently added: two albums in one week and an older one, out of order in the file
+fs.writeFileSync(path.join(STATE, 'added.json'), JSON.stringify([
+  { artist: 'Older', title: 'Kept', date: '2026-11-20T10:00:00', how: 'keep', mbid: null, _dest: '/secret/Older/Kept' },
+  { artist: 'Newest', title: 'Added', date: '2026-12-10T09:00:00', how: 'add', mbid: null, _dest: '/secret/Newest/Added' },
+  { artist: 'Middle', title: 'Imported', date: '2026-12-08T09:00:00', how: 'import', mbid: null, _dest: '/secret/Middle/Imported' }]));
 fs.writeFileSync(path.join(STATE, 'bin.json'), JSON.stringify({ entries: [
   { id: 'e0', at: '2026-01-01T00:00:00Z', decision: 'keep_flac', label: 'Old — One', bytes: 2e9, ops: [] },
   { id: 'e1', at: new Date().toISOString(), decision: 'reorder', label: 'Band — Record', bytes: 0, ops: [] }] }));
@@ -668,6 +673,23 @@ try {
   await page.evaluate(() => { location.hash = '#/history'; });
   await page.waitForSelector('.tiles');
   check((await page.locator('.histrow .rtitle').first().textContent()) === 'Band — Record' && await page.locator('.tile').count() === 4, 'history lists decisions with totals');
+  console.log('recently added');
+  await page.evaluate(() => { location.hash = '#/added'; });
+  await page.waitForSelector('.addedrow');
+  check(JSON.stringify(await page.locator('.addedrow .rtitle').allTextContents()) === JSON.stringify(['Newest — Added', 'Middle — Imported', 'Older — Kept']),
+    'Recently added lists albums newest first');
+  check(JSON.stringify(await page.locator('#view .bandhead').allTextContents()) === JSON.stringify(['Week of 7 Dec 20262 albums', 'Week of 16 Nov 20261 album']),
+    'a board per week, headed by its Monday and count');
+  check((await page.locator('.addedrow .rreason').first().textContent()) === 'Add an album · 10 Dec 2026' && !(await page.content()).includes('/secret/'),
+    'each row says how and when it arrived, and no folder reaches the page');
+  check(await page.locator('#menupop a[href="#/added"]').count() === 1, 'the menu links to it');
+  const addedFile = path.join(STATE, 'added.json');
+  const addedClean = fs.readFileSync(addedFile, 'utf8');
+  fs.writeFileSync(addedFile, '[]');
+  await page.reload();
+  await page.waitForSelector('#view .empty');
+  check((await page.locator('#view .empty').textContent()).startsWith('Nothing added yet'), 'an empty list says so');
+  fs.writeFileSync(addedFile, addedClean);
   console.log('hostile tag text');
   // tags and Lidarr text are the only strings the page shows that no one here wrote
   const queueFile2 = path.join(STATE, 'queue.json');

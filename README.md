@@ -134,6 +134,9 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
 - **Match volume** in the player turns the louder version down to the quieter one's loudness
   (Web Audio, built on the first tap that needs it).
 - **History**: every decision and what became of it, with totals.
+- **Recently added** (⋯ menu, `#/added`): the albums you brought in yourself (`added.json`, read
+  through `GET /api/added`), newest first, a board per week (headed by its Monday), each row
+  with its cover, how it came in and the day. FLAC upgrades of MP3s are never listed.
 - An album's header says when each side's files arrived (their newest mtime, which Lidarr's
   import and rsync keep), Release details give the time too, and Newest first shows it on
   each row.
