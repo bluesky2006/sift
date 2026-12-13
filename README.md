@@ -71,6 +71,9 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
 - `bin/added.py`: `added.json`, the permanent list of albums Simon added himself (not FLAC
   upgrades), for the Recently added page. Append-only apart from Undo, one entry per folder or
   MusicBrainz id, written atomically under its own lock. Separate from `flac-migrated.json`.
+  `sift.py` adds to it on Keep FLAC for an album with no MP3 behind it (marked as a Downloads
+  import, Add an album or Soularr) and on Keep as is; the bin entry's `added` step takes it
+  off again on Undo.
 - `~/.local/state/sift/`: `queue.json`, `bin.json`, `overrides.json`, `history.json` (what left
   the bin: emptied, undone, failed in a batch), `notify.json` (the last jot), `covers/`,
   `spectra/`, `sift.log`, `audit.log`, `health.json`, `artwork.json` (library albums with no

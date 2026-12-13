@@ -132,6 +132,7 @@ check(load(conf["returned"]) == returned_before, "returned ledger restored")
 calls = [json.loads(l) for l in open(API)]
 check(["flac", "PUT", "/album/monitor", {"albumIds": [1], "monitored": True}] in calls, "monitoring restored")
 check(load(f"{STATE}/bin.json")["entries"] == [], "bin entry gone")
+check(load(f"{STATE}/added.json", []) == [], "an upgrade of an MP3 never goes on the Recently added list")
 
 print("binning an album with no MP3 behind it")
 before4 = snapshot()
@@ -148,6 +149,18 @@ check(e4["decision"] == "bin_album", "the bin entry says what it was")
 r = sift("undo", e4["id"])
 check(r.returncode == 0 and snapshot() == before4, "undo puts it back")
 check("4" not in load(conf["returned"]), "and the ledger entry goes with it")
+write_queue()
+
+print("keeping an album with no MP3 behind it puts it on the Recently added list")
+json.dump({"4": "2026-12-01T10:00:00"}, open(f"{STATE}/wanted.json", "w"))   # as Add an album leaves it
+r = sift("resolve", "4", "keep_flac")
+got = load(f"{STATE}/added.json", [])
+check(r.returncode == 0 and len(got) == 1 and got[0]["how"] == "add" and got[0]["mbid"] == "mb-4"
+      and got[0]["artist"] == "Art4" and got[0]["_dest"] == f"{MUSIC}/FLAC/Art4/Lone", "listed as added, at its library folder")
+e4 = load(f"{STATE}/bin.json")["entries"][-1]
+check(r.returncode == 0 and sift("undo", e4["id"]).returncode == 0 and load(f"{STATE}/added.json") == []
+      and snapshot() == before4 and "4" in load(f"{STATE}/wanted.json"), "undo takes it off the list again")
+os.remove(f"{STATE}/wanted.json")
 write_queue()
 
 print("keep MP3 on a damaged hold")
@@ -1192,6 +1205,8 @@ check(S.fetch_cover("flac", 50) is None and fetched[-2:] == ["https://coverartar
       and not os.path.exists(f"{DATA}/music-flac/Art/Fresh/cover.jpg"), "with no picture in Lidarr, the Cover Art Archive is tried for the release then the release group, and nothing is written when both are empty")
 check(S.undo_problems(entry, load(f"{STATE}/bin.json")["entries"]) and "Lidarr imported" in S.undo_problems(entry, load(f"{STATE}/bin.json")["entries"])[0],
       "an import can't be undone from the bin: the album is decided in the queue instead")
+check(S.arrival_how(50) == "import" and S.arrival_how(999) == "queue",
+      "kept from the queue later, an imported album is listed as imported, one Soularr fetched unasked as from the queue")
 check("Fresh Album" not in {i["name"] for i in load(f"{STATE}/downloads.json")["items"]}, "and the listing no longer shows it")
 def half_import(inst, path, method="GET", body=None):
     if path == "/command" and body["name"] == "ManualImport":
@@ -1234,12 +1249,17 @@ check(nobody["allowed"] == ["keep", "bin"] and nobody["keep"] == "FLAC/space afr
 check(unknown["keep"] is None, "an album MusicBrainz can add doesn't offer Keep")
 S.download(nobody["id"], "keep")
 entry = load(f"{STATE}/bin.json")["entries"][-1]
+got = load(f"{STATE}/added.json", [])
+check([(g["how"], g["_dest"]) for g in got] == [("keep", f"{MUSIC}/FLAC/space afrika/Quiet_ Storm")]
+      and {"op": "added", "dest": f"{MUSIC}/FLAC/space afrika/Quiet_ Storm"} in entry["ops"],
+      "Keep as is puts the album on the Recently added list, and the bin entry can take it off")
 check(entry["decision"] == "keep_download" and not os.path.exists(f"{DL}/Nobody")
       and os.path.isfile(f"{MUSIC}/FLAC/space afrika/Quiet_ Storm/01.flac"), "Keep as is moves the folder into the FLAC library")
 S.lidarr = real_lidarr
 r = sift("undo", entry["id"])
 check(r.returncode == 0 and os.path.isfile(f"{DL}/Nobody/01.flac") and not os.path.exists(f"{MUSIC}/FLAC/space afrika/Quiet_ Storm"),
       "and Undo puts it back in the downloads")
+check(load(f"{STATE}/added.json") == [], "and takes it off the Recently added list")
 
 # an MP3 folder: Keep as is, or keep it and have Soularr look for a FLAC
 os.makedirs(f"{DL}/Mp3Keep", exist_ok=True)

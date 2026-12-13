@@ -46,6 +46,7 @@ from datetime import datetime, timedelta
 # flac_migrate sits beside this file; sleeve_state and the data stay in ~/claude-roon
 sys.path.insert(1, os.path.expanduser("~/claude-roon"))
 import flac_migrate as fm
+import added
 import sleeve_state
 import mutagen, mutagen.flac, mutagen.id3
 
@@ -90,6 +91,8 @@ if os.environ.get("SIFT_CACHE"):                   # likewise, so tests never to
 
 QUEUE = os.path.join(STATE, "queue.json")
 BIN = os.path.join(STATE, "bin.json")
+# albums Simon added himself, for the Recently added page: see bin/added.py
+ADDED = os.path.join(STATE, "added.json")
 COVERS = os.path.join(STATE, "covers")
 # Simon's own calls on an album: tracks he paired by hand, folders he says are one album
 OVERRIDES = os.path.join(STATE, "overrides.json")
@@ -1450,6 +1453,21 @@ class Entry:
         if not already:
             set_ignored(lambda users: users + [user])
 
+    def arrived(self, artist, title, how, dest, mbid=None):
+        """Put an album on the Recently added list (added.json); Undo takes it off. A list
+        that won't parse is left alone and logged: the album has already moved."""
+        op = {"op": "added", "dest": dest}
+        self.d["ops"].append(op)
+        self.journal()
+        try:
+            new = added.add(artist, title, how, dest, mbid=mbid, path=ADDED)
+        except Exception as e:
+            new = False
+            log(f"WARNING: {artist} — {title} not put on the Recently added list ({e})")
+        if not new:                               # already listed: Undo must leave it there
+            self.d["ops"].remove(op)
+            self.journal()
+
     def ledger(self, which, key, value):
         """Set (or with value None, delete) one ledger entry, remembering the first
         value it had in this decision."""
@@ -1529,6 +1547,8 @@ def undo_ops(ops, failed=None, progress=None):
                     os.remove(o["file"])
                 elif os.path.isfile(o["file"]):
                     log(f"left in place, changed since Sift wrote it: {o['file']}")
+            elif o["op"] == "added":
+                added.remove(o["dest"], path=ADDED)
             elif o["op"] == "ledger":
                 data = load_record(CONF[o["file"]], {})
                 if o["before"] is None:
@@ -1753,8 +1773,22 @@ def strip_id3(folders=None):
 
 # ---- decisions -----------------------------------------------------------------
 
+def arrival_how(album_id):
+    """How an album with no MP3 behind it reached the queue, for the Recently added list:
+    a Downloads import, wanted by Sift (Add an album, Try again, Watch), or else Soularr.
+    shortcut: an import is known only while its bin entry is kept; once the bin is emptied
+    it reads as add or queue. Record it at import time if that ever matters."""
+    if any(o["op"] == "import" and o.get("inst") == "flac" and o.get("album") == album_id
+           for e in load_record(BIN, {"entries": []})["entries"] for o in e["ops"]):
+        return "import"
+    return "add" if str(album_id) in load_record(CONF["wanted"], {}) else "queue"
+
+
 def keep_flac(item, en):
     do, k = item["_do"], str(item["id"])
+    # an upgrade (an MP3 goes in the bin for it) is not an album Simon added; asked before
+    # en.monitor below takes it off wanted.json
+    how = None if do["mp3_dirs"] else arrival_how(item["id"])
     if item.get("one_album"):
         # the rest of this folder goes with the album, so the entries Lidarr misfiled
         # those tracks under must not go looking for them
@@ -1783,6 +1817,8 @@ def keep_flac(item, en):
         en.ledger("damaged", k, None)
     rec = fm.load_json(CONF["migrated"], {})[k]
     en.ledger("migrated", k, {**rec, **fm.arrival_stats(do["dest"]), "done": now()})
+    if how:
+        en.arrived(item["artist"], item["title"], how, do["dest"], do["mbid"])
 
 
 def keep_mp3(item, en):
@@ -3030,6 +3066,7 @@ def download_keep(item, find=False):
     album = flac_wanted(item) if find else None   # before anything moves: it can refuse
     en = Entry("keep_download", {"id": item["id"], "artist": item["artist"], "title": item["title"]})
     en.move(item["_dir"], dest)
+    en.arrived(item["artist"] or os.path.basename(os.path.dirname(dest)), item["title"] or os.path.basename(dest), "keep", dest)
     if album:
         en.ledger("returned", str(album), None)   # or Soularr would pass it over
         if str(album) in load_record(CONF["denylist"], {}):
