@@ -1863,8 +1863,8 @@ function noCover(root) {
 // Albums Simon brought in himself (added.json), newest first, a board per week. FLAC
 // upgrades of MP3s are never in the list, so this is what Roon's Recently Added buries.
 
-const HOW_WORDS = { add: 'Add an album', import: 'Imported from Downloads', keep: 'Kept as is from Downloads',
-  queue: 'Kept from the queue', hand: 'Copied in by hand', ledger: 'New album, no MP3 before' };
+const HOW_WORDS = { add: 'Added with Add an album', import: 'Imported from Downloads', keep: 'Kept as is from Downloads',
+  queue: 'Kept FLAC from the queue', hand: 'Copied in by hand', ledger: 'Brought in as FLAC' };
 // the Monday of an album's week, as "7 Dec 2026"
 const weekOf = (iso) => { const d = new Date(iso); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return day(d); };
 
@@ -1880,12 +1880,12 @@ async function renderAdded() {
     weeks[weeks.length - 1][1].push(a);
   }
   view.innerHTML = `<div class="qhead"><h2>Recently added <span class="count">${items.length}</span></h2></div>
-    <p class="blurb">Albums you brought in yourself, newest first. FLAC upgrades of albums you had as MP3 are left out.</p>
+    <p class="blurb">Albums you added yourself, newest first. FLAC upgrades of MP3s you already had are left out.</p>
     ${weeks.length ? weeks.map(([w, list]) => `<div class="board"><div class="bandhead"><span>Week of ${w}</span><span>${list.length} ${list.length === 1 ? 'album' : 'albums'}</span></div>
       ${list.map((a) => `<div class="row addedrow"><img class="thumb" src="${esc(a.cover)}" alt="" loading="lazy">
         <span class="rtext"><span class="rtitle">${esc(a.artist)} — ${esc(a.title)}</span>
         <span class="rreason">${esc(HOW_WORDS[a.how] || a.how)} · ${day(a.date)}</span></span></div>`).join('')}</div>`).join('')
-    : '<p class="empty">Nothing added yet. Albums you add, import or keep with no MP3 behind them show up here.</p>'}`;
+    : '<p class="empty">Nothing added yet. Albums you add, import, or keep from Downloads or the queue show up here.</p>'}`;
   noCover(view);
 }
 

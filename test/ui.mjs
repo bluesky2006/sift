@@ -680,7 +680,7 @@ try {
     'Recently added lists albums newest first');
   check(JSON.stringify(await page.locator('#view .bandhead').allTextContents()) === JSON.stringify(['Week of 7 Dec 20262 albums', 'Week of 16 Nov 20261 album']),
     'a board per week, headed by its Monday and count');
-  check((await page.locator('.addedrow .rreason').first().textContent()) === 'Add an album · 10 Dec 2026' && !(await page.content()).includes('/secret/'),
+  check((await page.locator('.addedrow .rreason').first().textContent()) === 'Added with Add an album · 10 Dec 2026' && !(await page.content()).includes('/secret/'),
     'each row says how and when it arrived, and no folder reaches the page');
   check(await page.locator('#menupop a[href="#/added"]').count() === 1, 'the menu links to it');
   const addedFile = path.join(STATE, 'added.json');
