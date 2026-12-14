@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-const { Roon, findAlbum, playAdded } = createRequire(import.meta.url)('../lib/roon.js');
+const { Roon, findAlbum, playAdded, plain } = createRequire(import.meta.url)('../lib/roon.js');
 
 // Play finds the album by artist and title: exact first, else loose; never an unrelated album
 const lib = [
@@ -55,6 +55,17 @@ const r2 = fake(den, ['Blue']);
 assert.equal((await playAdded(r2, { artist: 'A', title: 'Blue' }, 'kitchen')).result, 'no_zone', 'a zone Roon doesn\'t list now');
 assert.equal(r2.played, null, 'and nothing plays');
 await assert.rejects(playAdded(r1, { artist: 'A', title: 'Broken' }, 'den'), /no Play Now/);
+
+// errors reaching the browser: Sift's own messages as they are, never Roon's or Node's text (a path)
+assert.equal(plain(new Error('not connected to Roon')), 'not connected to Roon');
+assert.equal(plain(new Error('Roon offered no Play Now')), 'Roon offered no Play Now');
+for (const raw of ['Roon: InvalidRequest — /mnt/roon-data/music-flac/A/B/01.flac unreadable',
+  "ENOENT: no such file or directory, open '/home/simon/sift/state/roon.json'"]) {
+  assert.ok(!/\//.test(plain(new Error(raw))), 'no path from ' + raw);
+}
+assert.ok(!/\//.test(plain(undefined)));
+const leaky = fake(new Error('Roon: Error — /mnt/roon-data/music-flac/x.flac'), []);
+assert.ok(!/\//.test((await playAdded(leaky, { artist: 'A', title: 'Blue' }, 'den')).error), 'no_zone hides Roon\'s text');
 
 // zones: only id, name and state reach the browser, never Roon's now playing or outputs
 const zr = new Roon({ state: os.tmpdir() });

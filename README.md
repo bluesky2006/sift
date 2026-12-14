@@ -88,7 +88,9 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   an `error` saying why, when Roon is down or Sift isn't enabled there), for Play's zone picker.
   `POST /api/added/play/ID` (CSRF) takes `{ zone }`, which must be a zone Roon lists right now;
   an id no longer on the list is a 404, never another album. Roon is asked for the album by artist and title only, and the answer is
-  `{ result: 'found' }` (playing), `'not_found'` or `'no_zone'` (no zone awake). `SIFT_NO_ROON=1`
+  `{ result: 'found' }` (playing), `'not_found'` or `'no_zone'` (no zone awake). Any `error` the
+  browser gets is one of Sift's own fixed lines (`plain()` in `lib/roon.js`); Roon's own text or a
+  Node error, which can quote a file path, goes to `audit.log` as `roon-error` instead. `SIFT_NO_ROON=1`
   keeps Sift from connecting (the server tests use it).
 - `~/.local/state/sift/`: `queue.json`, `bin.json`, `overrides.json`, `history.json` (what left
   the bin: emptied, undone, failed in a batch), `notify.json` (the last jot), `covers/`,

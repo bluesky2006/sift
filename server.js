@@ -15,7 +15,7 @@ const path = require('path');
 
 const auth = require('./lib/auth');
 const { Artwork } = require('./lib/artwork');
-const { Roon, playAdded } = require('./lib/roon');
+const { Roon, playAdded, plain } = require('./lib/roon');
 
 const PORT = Number(process.env.PORT || 8305);
 // Loopback plus the tailnet address, never 0.0.0.0, same as Switchboard.
@@ -691,7 +691,7 @@ async function handle(req, res) {
   // Sift not yet enabled there, an empty list and the reason, as Sleeve's /api/zones does
   if (p === '/api/zones' && req.method === 'GET') {
     try { return json(res, 200, { zones: await roon.zones() }); }
-    catch (err) { return json(res, 200, { zones: [], error: err.message }); }
+    catch (err) { audit({ event: 'roon-error', error: err.message }); return json(res, 200, { zones: [], error: plain(err) }); }
   }
   // its cover: the Cover Art Archive's by MusicBrainz id, else a picture in the album's folder
   if ((m = /^\/api\/added\/cover\/([0-9a-f]{16})$/.exec(p)) && req.method === 'GET') {
@@ -735,7 +735,7 @@ async function handle(req, res) {
         const out = await playAdded(roon, e, String(body.zone || ''));
         if (out.result === 'found') audit({ event: 'play', id: m[1], zone: body.zone });
         return json(res, 200, out);
-      } catch (err) { return json(res, 502, { error: err.message }); }
+      } catch (err) { audit({ event: 'roon-error', id: m[1], error: err.message }); return json(res, 502, { error: plain(err) }); }
     }
     if ((m = /^\/api\/art\/(\d+)$/.exec(p))) {
       // artwork for an album or a download: the picture's bytes are the one thing the browser
