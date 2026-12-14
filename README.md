@@ -80,7 +80,7 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   stays the same when an Undo takes another album off the list, and an album that later reuses
   a folder freed by Undo gets a new one) and `GET /api/added/cover/ID`, which serves the Cover Art Archive's
   cover by MusicBrainz id (kept in `covers/s-<mbid>.jpg`, 250 px), else a picture in the album's folder
-  if it lies inside the music roots, shrunk by ffmpeg to 250 px and kept in `covers/f-<hash>.jpg`
+  if it lies inside the music roots, shrunk by ffmpeg to 250 px (two at a time, the name read as it is, never as a %d sequence) and kept in `covers/f-<hash>.jpg`
   (named after the file, size and time; revalidated by the original's ETag), else a blank one.
 - `lib/roon.js`: Sift's own Roon extension ("Sift" in Roon's Settings → Extensions, enabled
   once by hand), for playing an album from Recently added. A trimmed copy of Sleeve's (why: wiki Sift/roon), sending

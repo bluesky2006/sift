@@ -219,8 +219,13 @@ async function folderCover(req, res, dir) {
   if (!fs.existsSync(small)) {
     await fsp.mkdir(path.dirname(small), { recursive: true });
     const tmp = `${small}.${process.pid}.${++tmpSeq}.tmp.jpg`;   // its own, so two requests at once can't share one
-    const ok = await new Promise((resolve) => execFile(FFMPEG, ['-v', 'error', '-nostdin', '-y', '-i', file,
+    if (shrinking >= 2) await new Promise((go) => shrinkWait.push(go));   // a cold page asks for dozens at once
+    shrinking++;
+    // image2 with no pattern: a %d in the file's name is read as itself, not as a numbered sequence
+    const ok = await new Promise((resolve) => execFile(FFMPEG, ['-v', 'error', '-nostdin', '-y', '-f', 'image2', '-pattern_type', 'none', '-i', file,
       '-vf', "scale='min(250,iw)':-2", '-frames:v', '1', '-q:v', '4', tmp], { timeout: 15000 }, (err) => resolve(!err)));
+    shrinking--;
+    if (shrinkWait.length) shrinkWait.shift()();
     if (!ok || !await fsp.rename(tmp, small).then(() => true, () => false)) {
       await fsp.unlink(tmp).catch(() => {});
       return send(res, 200, await fsp.readFile(file), { 'Content-Type': /\.png$/i.test(file) ? 'image/png' : 'image/jpeg', 'Cache-Control': REVALIDATE, ETag: etag });
@@ -299,6 +304,8 @@ async function readStaged(q) {
 }
 // written whole and flushed to disk before it replaces the old one, as the engine's records are
 let tmpSeq = 0;
+let shrinking = 0;
+const shrinkWait = [];
 async function writeDurable(file, text) {
   const tmp = `${file}.${process.pid}.${++tmpSeq}.tmp`;
   const fh = await fsp.open(tmp, 'w');

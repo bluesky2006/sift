@@ -430,6 +430,15 @@ try {
   check(many.every((r) => r.status === 200 && r.headers.get('content-type') === 'image/jpeg'), 'four requests at once all get the shrunk cover');
   check(!fs.readdirSync(path.join(STATE, 'covers')).some((n) => n.includes('.tmp')), 'and leave no temporary file');
   check((await req(adj.items[3].cover, { headers: { 'If-None-Match': sc.headers.get('etag') } })).status === 304, 'and a phone that has it gets Not Modified');
+  // a %d in the picture's name is part of its name, not a numbered sequence that finds Cover1.png
+  const hand = (n) => path.join(MUSIC, 'Hand/Made', n);
+  fs.renameSync(hand('Cover.png'), hand('Cover%d.png'));
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=green:s=600x600', '-frames:v', '1', hand('Cover1.png')]);
+  fs.writeFileSync(path.join(T, 'pct.jpg'), Buffer.from(await (await req(adj.items[3].cover)).arrayBuffer()));
+  const px = execFileSync('ffmpeg', ['-v', 'error', '-i', path.join(T, 'pct.jpg'), '-vf', 'scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+  check(px[0] > 200 && px[1] < 60, `a cover named with %d is shrunk from itself, not from Cover1.png (rgb ${[...px]})`);
+  fs.unlinkSync(hand('Cover1.png'));
+  fs.renameSync(hand('Cover%d.png'), hand('Cover.png'));
   for (const i of [1, 2]) {
     const oc = await req(adj.items[i].cover);
     check(oc.status === 200 && oc.headers.get('content-type') === 'image/gif', `a folder outside the music roots gives the blank picture (${adj.items[i].title})`);
