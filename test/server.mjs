@@ -396,12 +396,16 @@ try {
   }
   check((await req('/api/added/cover/0123456789abcdef')).status === 404 && (await req('/api/added/cover/0')).status === 404, 'an unknown id is not found');
   // Play: the id and a zone; with no Roon connected, no zone is awake
+  const zn = await req('/api/zones');
+  const znj = zn.status === 200 && await zn.json();
+  check(znj && Array.isArray(znj.zones) && !znj.zones.length && /not connected to Roon/.test(znj.error), 'with Roon not connected, zones is an empty list and the reason');
   const late = adj.items[0];
   check((await req(`/api/added/play/${late.id}`, { method: 'POST', body: { zone: 'z' } })).status === 403, 'play needs CSRF');
   check((await req('/api/added/play/0123456789abcdef', { method: 'POST', body: { zone: 'z' }, csrf })).status === 404
     && (await req('/api/added/play/0', { method: 'POST', body: { zone: 'z' }, csrf })).status === 404, 'play an unknown id is not found');
   const pl = await req(`/api/added/play/${late.id}`, { method: 'POST', body: { zone: 'z' }, csrf });
-  check(pl.status === 200 && (await pl.json()).result === 'no_zone', 'with Roon not connected, play says no zone is awake');
+  const plj = pl.status === 200 && await pl.json();
+  check(plj && plj.result === 'no_zone' && !JSON.stringify(plj).includes('/'), 'with Roon not connected, play says no zone is awake, and no path');
   // an Undo takes an album out of the list (two share a date to the second): the others keep their ids
   const all = JSON.parse(fs.readFileSync(path.join(STATE, 'added.json')));
   all.push({ artist: 'Twin', title: 'Same Second', date: late.date, how: 'add', mbid: null, _dest: '/secret/FLAC/Twin/Same' });

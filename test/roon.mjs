@@ -56,6 +56,13 @@ assert.equal((await playAdded(r2, { artist: 'A', title: 'Blue' }, 'kitchen')).re
 assert.equal(r2.played, null, 'and nothing plays');
 await assert.rejects(playAdded(r1, { artist: 'A', title: 'Broken' }, 'den'), /no Play Now/);
 
+// zones: only id, name and state reach the browser, never Roon's now playing or outputs
+const zr = new Roon({ state: os.tmpdir() });
+zr.ready = async () => {};
+zr.request = async () => ({ zones: [{ zone_id: 'den', display_name: 'Den', state: 'playing',
+  now_playing: { two_line: { line1: 'Blue' } }, outputs: [{ output_id: 'o1' }] }] });
+assert.deepEqual(await zr.zones(), [{ id: 'den', name: 'Den', state: 'playing' }]);
+
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sift-roon-'));
 // a "Roon" that takes the connection and drops it mid-handshake, as one restarting does
 const srv = net.createServer((c) => c.destroy());

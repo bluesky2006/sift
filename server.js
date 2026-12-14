@@ -687,6 +687,12 @@ async function handle(req, res) {
       ({ id: addedId(e), ...pub(e), cover: `/api/added/cover/${addedId(e)}` }));
     return json(res, 200, { items: list.sort((x, y) => String(y.date).localeCompare(String(x.date))) });
   }
+  // Roon's zones awake now, for Play's zone picker: id, name and state only. With Roon down or
+  // Sift not yet enabled there, an empty list and the reason, as Sleeve's /api/zones does
+  if (p === '/api/zones' && req.method === 'GET') {
+    try { return json(res, 200, { zones: await roon.zones() }); }
+    catch (err) { return json(res, 200, { zones: [], error: err.message }); }
+  }
   // its cover: the Cover Art Archive's by MusicBrainz id, else a picture in the album's folder
   if ((m = /^\/api\/added\/cover\/([0-9a-f]{16})$/.exec(p)) && req.method === 'GET') {
     const e = await addedById(m[1]);
