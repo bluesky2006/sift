@@ -736,6 +736,19 @@ try {
   await page.waitForTimeout(1500);
   check(calls().some((c) => new RegExp(` art ${ART} \\S+-0\\.jpg$`).test(c)) && new URL(page.url()).hash === '#/added',
     'Use this writes the picture through sift.py art (Undo from the bin), then Recently added shows again');
+  // once written the album leaves Missing artwork (as sift.py art does): the row shows its cover, fetched afresh
+  const artFile = path.join(STATE, 'artwork.json'), artClean = fs.readFileSync(artFile, 'utf8');
+  fs.writeFileSync(artFile, JSON.stringify({ items: JSON.parse(artClean).items.filter((i) => i.id !== ART) }));
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=8x8', '-frames:v', '1', path.join(T, 'fixed.png')]);
+  await page.route('**/api/added/cover/*', (r) => r.fulfill({ contentType: 'image/png', body: fs.readFileSync(path.join(T, 'fixed.png')) }));
+  await page.evaluate(() => { location.hash = '#/'; });
+  await page.evaluate(() => { location.hash = '#/added'; });
+  await page.waitForSelector('.addedrow img.thumb');
+  const fixed = page.locator('.addedrow').nth(1);
+  check(await fixed.locator('a.thumb').count() === 0 && /^\/api\/added\/cover\/[0-9a-f]{16}\?v=/.test(await fixed.locator('img.thumb').getAttribute('src'))
+    && await fixed.locator('img.thumb').evaluate((i) => i.complete && i.naturalWidth === 8), 'the row then shows the new cover, not a cached blank, and no No artwork mark');
+  await page.unroute('**/api/added/cover/*');
+  fs.writeFileSync(artFile, artClean);
   const addedFile = path.join(STATE, 'added.json');
   const addedClean = fs.readFileSync(addedFile, 'utf8');
   fs.writeFileSync(addedFile, '[]');

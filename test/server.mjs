@@ -392,6 +392,23 @@ try {
   const withArt = await req('/api/added'), wat = await withArt.text();
   check(JSON.stringify(JSON.parse(wat).items.map((i) => i.art ?? null)) === '[654321,null,null,null]' && !wat.includes('/secret'),
     'an album in Missing artwork gets its id as art, the rest none, and still no path');
+  // the No artwork fix end to end: sift.py art writes cover.jpg and takes the album out of Missing
+  // artwork, so the row loses its link and shows the picture; Undo puts both back
+  const addedFile = path.join(STATE, 'added.json'), addedClean = fs.readFileSync(addedFile, 'utf8');
+  const bareDir = path.join(MUSIC, 'Hand/Bare');
+  fs.mkdirSync(bareDir, { recursive: true });
+  fs.writeFileSync(addedFile, JSON.stringify([{ artist: 'Bare', title: 'One', date: '2026-12-01T09:00:00', how: 'add', mbid: null, _dest: bareDir }]));
+  const bareArt = JSON.stringify({ items: [{ id: 654322, artist: 'Bare', title: 'One', _dir: bareDir }] });
+  fs.writeFileSync(artFile, bareArt);
+  const bare = async () => { const i = (await (await req('/api/added')).json()).items[0]; const c = await req(i.cover); return [i.art ?? null, c.headers.get('content-type')]; };
+  check(JSON.stringify(await bare()) === '[654322,"image/gif"]', 'an album with no picture: its id for the No artwork link, and the blank cover');
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=blue:s=300x300', '-frames:v', '1', path.join(bareDir, 'cover.jpg')]);
+  fs.writeFileSync(artFile, artClean);
+  check(JSON.stringify(await bare()) === '[null,"image/jpeg"]', 'once art has written its cover.jpg, no link, and the new cover is served');
+  fs.unlinkSync(path.join(bareDir, 'cover.jpg'));
+  fs.writeFileSync(artFile, bareArt);
+  check(JSON.stringify(await bare()) === '[654322,"image/gif"]', 'after Undo, the No artwork link and the blank cover are back');
+  fs.writeFileSync(addedFile, addedClean);
   fs.writeFileSync(artFile, artClean);
   const ac = await req(adj.items[0].cover);
   check(ac.status === 200 && (await ac.text()) === 'jpegbytes', "one with a MusicBrainz id gets the Cover Art Archive's kept cover");
