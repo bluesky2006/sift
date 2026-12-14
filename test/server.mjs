@@ -386,6 +386,13 @@ try {
     'and no path, whole or part, reaches the browser');
   check(adj.items.every((i) => Object.keys(i).sort().join() === 'artist,cover,date,how,id,mbid,title' && /^[0-9a-f]{16}$/.test(i.id) && i.cover === `/api/added/cover/${i.id}`),
     'each has its name, date, how it came, and a cover URL by id');
+  // an album whose files have no picture (listed in Missing artwork) carries that album's id, for its No artwork link
+  const artFile = path.join(STATE, 'artwork.json'), artClean = fs.readFileSync(artFile, 'utf8');
+  fs.writeFileSync(artFile, JSON.stringify({ items: [{ id: 654321, artist: 'New', title: 'Latest', _dir: '/secret/FLAC/New/Latest' }] }));
+  const withArt = await req('/api/added'), wat = await withArt.text();
+  check(JSON.stringify(JSON.parse(wat).items.map((i) => i.art ?? null)) === '[654321,null,null,null]' && !wat.includes('/secret'),
+    'an album in Missing artwork gets its id as art, the rest none, and still no path');
+  fs.writeFileSync(artFile, artClean);
   const ac = await req(adj.items[0].cover);
   check(ac.status === 200 && (await ac.text()) === 'jpegbytes', "one with a MusicBrainz id gets the Cover Art Archive's kept cover");
   const fc = await req(adj.items[3].cover);

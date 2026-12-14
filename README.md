@@ -155,6 +155,11 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   Roon in the zone picked at the top (**Play in**, as Sleeve's: zones awake now, the last choice
   kept on that phone). Playing shows as a toast; "Not found in Roon", or a zone that has gone to
   sleep, shows on the row. With no zone awake the picker says why, and Play looks again first.
+  An album whose files have no picture (its folder is in Missing artwork, `artwork.json`) gets
+  that album's Missing artwork id as `art`, and its "No artwork" mark links to `#/art/<id>`, the
+  same Edit artwork page as the Missing artwork tab: the picture is written by `sift.py art`
+  (Undo from the bin), and the page goes back to Recently added, where the row shows the cover.
+  An album not yet in Missing artwork (arrived since the last Check) has a plain mark.
 - An album's header says when each side's files arrived (their newest mtime, which Lidarr's
   import and rsync keep), Release details give the time too, and Newest first shows it on
   each row.

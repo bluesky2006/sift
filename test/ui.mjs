@@ -109,7 +109,7 @@ fs.writeFileSync(path.join(STATE, 'downloads.json'), JSON.stringify({ checked: n
 fs.writeFileSync(path.join(STATE, 'added.json'), JSON.stringify([
   { artist: 'Older', title: 'Kept With A Title Long Enough To Need A Second Line On A Phone, And Then Some More Words Past It', date: '2026-11-20T10:00:00', how: 'keep', mbid: null, _dest: '/secret/Older/Kept' },
   { artist: 'Newest', title: 'Added', date: '2026-12-10T09:00:00', how: 'add', mbid: null, _dest: '/secret/Newest/Added' },
-  { artist: 'Middle', title: 'Imported', date: '2026-12-08T09:00:00', how: 'import', mbid: null, _dest: '/secret/Middle/Imported' }]));
+  { artist: 'Middle', title: 'Imported', date: '2026-12-08T09:00:00', how: 'import', mbid: null, _dest: '/x/Bare/One (2020)' }]));   // in Missing artwork as ART
 fs.writeFileSync(path.join(STATE, 'bin.json'), JSON.stringify({ entries: [
   { id: 'e0', at: '2026-01-01T00:00:00Z', decision: 'keep_flac', label: 'Old — One', bytes: 2e9, ops: [] },
   { id: 'e1', at: new Date().toISOString(), decision: 'reorder', label: 'Band — Record', bytes: 0, ops: [] }] }));
@@ -683,7 +683,7 @@ try {
     .map((e) => e.getBoundingClientRect().height));
   check(longTitle > oneLine * 1.5 && longTitle < oneLine * 2.5, `a long title wraps to two lines (${oneLine} → ${longTitle} px)`);
   await page.waitForSelector('.addedrow span.thumb.none');
-  check(await page.evaluate(() => [...document.querySelectorAll('.addedrow .thumb')].every((t) => t.matches('span.none')
+  check(await page.evaluate(() => [...document.querySelectorAll('.addedrow .thumb:not(a)')].every((t) => t.matches('span.none')
     && getComputedStyle(t, '::after').content === '"No artwork"')), 'a row with no cover shows a No artwork mark');
   check(JSON.stringify(await page.locator('#view .bandhead').allTextContents()) === JSON.stringify(['Week of 7 Dec 20262 albums', 'Week of 16 Nov 20261 album']),
     'a board per week, headed by its Monday and count');
@@ -723,6 +723,19 @@ try {
     && (await page.locator('#addzone .hint').textContent()) === 'No Roon zone is awake', 'a zone gone to sleep says so on the row, and the picker gives way to No Roon zone is awake');
   await page.unroute('**/api/zones');
   await page.unroute('**/api/added/play/*');
+  // an album in Missing artwork: its No artwork mark opens that album's Edit artwork by id, and comes back here once written
+  const fix = page.locator('.addedrow a.thumb.none');
+  check(await fix.count() === 1 && await fix.getAttribute('href') === `#/art/${ART}` && await page.locator('.addedrow').nth(1).locator('a.thumb').count() === 1
+    && await fix.evaluate((t) => getComputedStyle(t, '::after').content) === '"No artwork"', 'a row whose files have no picture links its No artwork mark to Edit artwork, by id');
+  await fix.click();
+  await page.waitForSelector('.artgrid');
+  check((await page.locator('.albumnav .back').textContent()) === 'Back to Recently added' && await page.locator('.albumnav .pager').count() === 0,
+    'Edit artwork opened from Recently added leads back there, without stepping through Missing artwork');
+  await page.locator('[data-use="0"]').click();
+  await page.click('#dok');
+  await page.waitForTimeout(1500);
+  check(calls().some((c) => new RegExp(` art ${ART} \\S+-0\\.jpg$`).test(c)) && new URL(page.url()).hash === '#/added',
+    'Use this writes the picture through sift.py art (Undo from the bin), then Recently added shows again');
   const addedFile = path.join(STATE, 'added.json');
   const addedClean = fs.readFileSync(addedFile, 'utf8');
   fs.writeFileSync(addedFile, '[]');

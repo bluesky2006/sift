@@ -695,9 +695,13 @@ async function handle(req, res) {
   // Recently added (added.json): albums Simon brought in himself, newest first. id is a hash
   // of the arrival (addedId), so it stays the album's own when an Undo takes another out of
   // the list, and a stale page can never reach a different album, even one in the same folder.
+  // art is the album's Missing artwork id when its files hold no picture, for the row's No artwork link
   if (p === '/api/added' && req.method === 'GET') {
-    const list = (await readState('added.json', [])).map((e) =>
-      ({ id: addedId(e), ...pub(e), cover: `/api/added/cover/${addedId(e)}` }));
+    const missing = new Map((await readState('artwork.json', { items: [] })).items.map((i) => [i._dir, i.id]));
+    const list = (await readState('added.json', [])).map((e) => {
+      const art = missing.get(e._dest);   // both written by Python, normalised
+      return { id: addedId(e), ...pub(e), cover: `/api/added/cover/${addedId(e)}`, ...(art ? { art } : {}) };
+    });
     return json(res, 200, { items: list.sort((x, y) => String(y.date).localeCompare(String(x.date))) });
   }
   // Roon's zones awake now, for Play's zone picker: id, name and state only. With Roon down or

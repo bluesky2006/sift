@@ -659,7 +659,7 @@ async function renderArtwork(id, search = false) {
   }
   if (location.hash !== `#/art/${id}`) return;
   const missing = a.kind === 'artwork';
-  const back = missing ? '#/' : `${page}${a.id}`;
+  const back = missing ? artReturn || '#/' : `${page}${a.id}`;
   document.title = `${a.title} · Sift`;
   const pick = a.pick != null && a.state === 'suggested' ? a.pick : null;
   const card = (c) => `<figure class="artcand${c.n === pick ? ' picked' : ''}">
@@ -677,13 +677,13 @@ async function renderArtwork(id, search = false) {
     : pick != null ? `<img class="cover" src="/api/artwork/${a.key}/pic/${pick}" alt="">`
     : a.cover ? `<img class="cover" src="/api/cover/${a.id}${artStamp}" alt="">` : '<span class="cover none"></span>';
   // Missing artwork steps through its list, in the list's order
-  const item = missing && allItems().find((i) => i.id === a.id && queueOf(i) === 'artwork');
+  const item = missing && !artReturn && allItems().find((i) => i.id === a.id && queueOf(i) === 'artwork');
   const near = item ? neighbours(item) : { at: -1 };
   const step = (to, sid, label) => (to ? `<a class="button ghost small" id="${sid}" href="#/art/${to.id}">${label}</a>`
     : `<button class="ghost small" id="${sid}" disabled>${label}</button>`);
   const pager = near.at >= 0 && near.of > 1 ? `<span class="pager">${step(near.prev, 'earlier', `${ic('previous')}Previous`)}
     <span class="muted">${near.at + 1} of ${near.of}</span>${step(near.next, 'later', `Next album${ic('next')}`)}</span>` : '';
-  view.innerHTML = `<div class="albumnav">${missing ? '<span></span>' : `<a href="${back}" class="back">${ic('previous')}Back to the album</a>`}${pager}</div>
+  view.innerHTML = `<div class="albumnav">${missing && artReturn ? `<a href="${back}" class="back">${ic('previous')}Back to Recently added</a>` : missing ? '<span></span>' : `<a href="${back}" class="back">${ic('previous')}Back to the album</a>`}${pager}</div>
     ${passHead({ cover, title: a.title, artist: a.artist, gate: missing ? 'Missing artwork' : 'Artwork online',
       segs: `<div class="seg totals"><span class="lbl">Files</span><span class="fig">${a.n} file${a.n === 1 ? '' : 's'}${a.year ? ` · ${esc(a.year)}` : ''} · ${missing ? 'Roon FLAC library' : a.kind === 'album' ? 'review queue' : 'download'}</span></div>` })}
     <p class="diag">${!missing && a.cover ? 'The current picture goes in the bin when you pick a new one.' : 'No picture yet.'} Choose one below, or use Set artwork from a file.${a.small ? ` ${a.small} under 1000 px left out.` : ''}</p>
@@ -714,7 +714,7 @@ async function renderArtwork(id, search = false) {
       if (!await ask({ title: 'Write this picture into the files?', ok: 'Write artwork',
         body: `The ${c.w} × ${c.h} picture from ${SOURCE_NOTE[c.source] || c.source} goes into ${a.n} file${a.n === 1 ? '' : 's'} of ${a.artist} — ${a.title}, with a cover.jpg beside them. You can undo this from the bin.` })) return;
       if (location.hash !== `#/art/${id}`) return;
-      if (missing) { tab = 'artwork'; localStorage.setItem('sift-tab', tab); }
+      if (missing && !artReturn) { tab = 'artwork'; localStorage.setItem('sift-tab', tab); }
       afterJob = back;
       releaseAudio();
       run('/api/artwork/use', { id: a.key, n: c.n });
@@ -895,6 +895,7 @@ function neighbours(a) {
 let deciding = false;         // a decision being asked about or sent
 let afterJob = null;          // where to go once the decision in progress succeeds
 let artStamp = '';            // changes when artwork is written, so cover pictures reload
+let artReturn = null;         // '#/added' when a Missing artwork page was opened from Recently added
 
 // Artwork Simon drops on an album or download page: confirm, then post the picture's bytes.
 // The page-wide drop target is set up once; which id it goes to is whatever page is open.
@@ -907,7 +908,7 @@ async function offerArt(file) {
     body: `${file.name} (${gb(file.size)}) goes into ${files} file${files === 1 ? '' : 's'} of ${label}, with a cover.jpg beside them. You can undo this from the bin.` })) return;
   releaseAudio();
   // a Missing artwork album leaves the list once it has a picture: back to the list after
-  if (/^#\/art\/\d/.test(location.hash)) afterJob = '#/';
+  if (/^#\/art\/\d/.test(location.hash)) afterJob = artReturn || '#/';
   else if (/^#\/art\/[qd]/.test(location.hash)) afterJob = location.hash.replace('#/art/q', '#/album/').replace('#/art/d', '#/download/');
   try {
     const r = await fetch(`/api/art/${id}`, { method: 'POST', headers: { 'Content-Type': file.type, 'X-CSRF': csrf || '' }, body: file })
@@ -1883,12 +1884,15 @@ async function renderAdded() {
     ${items.length ? '<label class="zonepick"><span>Play in</span><span id="addzone"><span class="spinner"></span></span></label>' : ''}</div>
     <p class="blurb">Albums you added yourself, newest first. FLAC upgrades of MP3s you already had are left out.</p>
     ${weeks.length ? weeks.map(([w, list]) => `<div class="board"><div class="bandhead"><span>Week of ${w}</span><span>${list.length} ${list.length === 1 ? 'album' : 'albums'}</span></div>
-      ${list.map((a) => `<div class="row addedrow"><img class="thumb" src="${esc(a.cover)}" alt="" loading="lazy">
+      ${list.map((a) => `<div class="row addedrow">${a.art ? `<a class="thumb none" href="#/art/${a.art}" data-artfix aria-label="No artwork: find a picture for ${esc(a.title)}"></a>`
+    : `<img class="thumb" src="${esc(a.cover)}${artStamp}" alt="" loading="lazy">`}
         <span class="rtext"><span class="rtitle">${esc(a.artist)} — ${esc(a.title)}</span>
         <span class="rreason">${esc(HOW_WORDS[a.how] || a.how)} · ${day(a.date)}</span><span class="rnote" hidden></span></span>
         <button class="small" data-play="${esc(a.id)}">Play</button></div>`).join('')}</div>`).join('')
     : '<p class="empty">Nothing added yet. Albums you add, import, or keep from Downloads or the queue show up here.</p>'}`;
   noCover(view);
+  // the album's files have no picture: its Edit artwork page, which comes back here once one is written
+  view.querySelectorAll('[data-artfix]').forEach((l) => { l.onclick = () => { artReturn = '#/added'; }; });
   if (!items.length) return;
   fillZones();
   view.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => playAdded(b); });
@@ -2040,6 +2044,7 @@ window.addEventListener('hashchange', () => {
   // that is no longer on screen. And having gone elsewhere, a finishing job doesn't pull you back
   if ($('dialog').open) $('dialog').close('');
   if (location.hash !== afterJob) afterJob = null;
+  if (!location.hash.startsWith('#/art/')) artReturn = null;
   window.scrollTo(0, 0); mode = 'view'; album = null; artTarget = null; route();
 });
 $('check').onclick = () => run('/api/check', {});
