@@ -13,6 +13,9 @@ const lib = [
   { hint: 'list', title: '夜に駆ける', subtitle: 'YOASOBI', item_key: 'yoasobi' },
   { hint: 'list', title: 'ガラス', subtitle: '中島みゆき', item_key: 'garasu' },
   { hint: 'list', title: 'Sigur Rós', subtitle: 'Ágætis byrjun', item_key: 'sigur' },
+  { hint: 'list', title: 'Мой рок-н-ролл', subtitle: 'Би-2', item_key: 'cyr' },
+  { hint: 'list', title: 'Τα Τραγούδια', subtitle: 'Ελληνικά', item_key: 'greek' },
+  { hint: 'list', title: 'Hồ Chí Minh', subtitle: 'Việt', item_key: 'viet' },
   { hint: 'list', title: '!!!', subtitle: '???', item_key: 'punct' },
   { hint: 'action_list', title: 'Blue', subtitle: 'Joni Mitchell', item_key: 'action' },
 ];
@@ -23,6 +26,10 @@ assert.equal(key({ title: 'sigur ros', artist: 'Agaetis byrjun' }) ?? 'none', 'n
 assert.equal(key({ title: 'Sigur Ros', artist: 'Ágætis byrjun' }), 'sigur', 'Latin accents are loose');
 assert.equal(key({ title: '別の歌', artist: '別の人' }), undefined, 'other Japanese names don\'t match');
 assert.equal(key({ title: 'カラス', artist: '中島みゆき' }), undefined, 'dakuten count: カラス is not ガラス');
+assert.equal(key({ title: 'мой рок-н-ролл', artist: 'би-2' }), 'cyr', 'Cyrillic case is loose');
+assert.equal(key({ title: 'Мои рок-н-ролл', artist: 'Би-2' }), undefined, 'Cyrillic breve counts: й is not и');
+assert.equal(key({ title: 'Τα Τραγουδια', artist: 'Ελληνικά' }), undefined, 'Greek tonos counts');
+assert.equal(key({ title: 'Ho Chi Minh', artist: 'Viet' }), 'viet', 'stacked Latin accents are loose');
 assert.equal(key({ title: '!!!', artist: '???' }), 'punct', 'an exact name still matches');
 assert.equal(key({ title: '...', artist: '---' }), undefined, 'a name that loosens to nothing never matches loosely');
 assert.equal(key({ title: 'Blue', artist: 'Joni Mitchell' }), undefined, 'only albums, not actions');
