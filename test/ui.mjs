@@ -728,7 +728,7 @@ try {
   // an album in Missing artwork: its No artwork mark opens that album's Edit artwork by id, and comes back here once written
   const fix = page.locator('.addedrow a.thumb.none');
   check(await fix.count() === 1 && await fix.getAttribute('href') === `#/art/${ART}` && await page.locator('.addedrow').nth(1).locator('a.thumb').count() === 1
-    && await fix.evaluate((t) => getComputedStyle(t, '::after').content) === '"No artwork"', 'a row whose files have no picture links its No artwork mark to Edit artwork, by id');
+    && /^"No artwork\\a ?Tap to fix"$/i.test(await fix.evaluate((t) => getComputedStyle(t, '::after').content)), 'a row whose files have no picture links its mark, which says Tap to fix, to Edit artwork by id');
   await fix.click();
   await page.waitForSelector('.artgrid');
   check((await page.locator('.albumnav .back').textContent()) === 'Back to Recently added' && await page.locator('.albumnav .pager').count() === 0,
