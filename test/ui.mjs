@@ -127,7 +127,7 @@ if (taken) {
 }
 const server = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
   env: { ...process.env, PORT: String(PORT), HOSTS: '127.0.0.1', SIFT_STATE: STATE,
-    SIFT_AUTH_FILE: path.join(T, 'auth.json'), SIFT_PYTHON: stub, SIFT_ARTWORK_AUTO: '0', SIFT_AUDIO_ROOTS: MEDIA },
+    SIFT_AUTH_FILE: path.join(T, 'auth.json'), SIFT_PYTHON: stub, SIFT_ARTWORK_AUTO: '0', SIFT_NO_ROON: '1', SIFT_AUDIO_ROOTS: MEDIA },
   stdio: 'ignore',
 });
 for (let i = 0; i < 50; i++) {
@@ -692,10 +692,10 @@ try {
   check(await page.evaluate(() => [...document.querySelectorAll('.addedrow .rreason')].every((e) => e.scrollWidth <= e.clientWidth)),
     'at phone width the date beside Play wraps rather than being cut off');
   check(await page.locator('#menupop a[href="#/added"]').count() === 1, 'the menu links to it');
-  // Play: this server never connects to Roon, so no zone is awake and the head says why
+  // Play: this server never connects to Roon (SIFT_NO_ROON), so no zone is awake and the head says why
   await page.waitForSelector('#addzone .hint', { timeout: 8000 });
   const awayHint = await page.locator('#addzone .hint').textContent();
-  check(awayHint === 'Sift is waiting to be enabled in Roon (Settings → Extensions)' && await page.locator('.addedrow [data-play]').count() === 3,
+  check(awayHint === 'not connected to Roon' && await page.locator('.addedrow [data-play]').count() === 3,
     `each row has Play, and with Roon away the zone picker says so (${awayHint})`);
   const plays = [];
   let zoneList = [{ id: 'z1', name: 'Kitchen', state: 'stopped' }, { id: 'z2', name: 'Lounge', state: 'playing' }];
