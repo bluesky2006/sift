@@ -102,7 +102,7 @@ if (taken) {
 }
 const server = spawn(process.execPath, [path.join(ROOT, 'server.js')], {
   env: { ...process.env, PORT: String(PORT), HOSTS: '127.0.0.1', SIFT_STATE: STATE,
-    SIFT_AUTH_FILE: path.join(T, 'auth.json'), SIFT_PYTHON: stub, SIFT_ARTWORK_AUTO: '0', SIFT_AUDIO_ROOTS: MUSIC },
+    SIFT_AUTH_FILE: path.join(T, 'auth.json'), SIFT_PYTHON: stub, SIFT_ARTWORK_AUTO: '0', SIFT_AUDIO_ROOTS: MUSIC, SIFT_NO_ROON: '1' },
   stdio: 'ignore',
 });
 
@@ -397,6 +397,13 @@ try {
   check((await req('/api/added/cover/9')).status === 404 && (await req('/api/added/cover/x')).status === 404, 'an unknown id is not found');
   check((await req(`/api/added/cover/${adj.items[0].id}?d=2020-01-01T00:00:00`)).status === 404
     && (await req(`/api/added/cover/${adj.items[0].id}`)).status === 404, "a cover URL whose date isn't that album's is not found");
+  // Play: the id and its date, plus a zone; with no Roon connected, no zone is awake
+  const late = adj.items[0];
+  check((await req(`/api/added/play/${late.id}`, { method: 'POST', body: { d: late.date, zone: 'z' } })).status === 403, 'play needs CSRF');
+  check((await req(`/api/added/play/${late.id}`, { method: 'POST', body: { d: '2020-01-01T00:00:00', zone: 'z' }, csrf })).status === 404
+    && (await req('/api/added/play/9', { method: 'POST', body: { d: late.date, zone: 'z' }, csrf })).status === 404, 'play an unknown or shifted id is not found');
+  const pl = await req(`/api/added/play/${late.id}`, { method: 'POST', body: { d: late.date, zone: 'z' }, csrf });
+  check(pl.status === 200 && (await pl.json()).result === 'no_zone', 'with Roon not connected, play says no zone is awake');
   fs.writeFileSync(path.join(STATE, 'added.json'), '[{"artist": "half');
   check((await req('/api/added')).status === 500, 'a damaged added.json is an error, not an empty list');
   fs.rmSync(path.join(STATE, 'added.json'));

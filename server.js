@@ -15,6 +15,7 @@ const path = require('path');
 
 const auth = require('./lib/auth');
 const { Artwork } = require('./lib/artwork');
+const { Roon, playAdded } = require('./lib/roon');
 
 const PORT = Number(process.env.PORT || 8305);
 // Loopback plus the tailnet address, never 0.0.0.0, same as Switchboard.
@@ -111,6 +112,8 @@ function audit(event) {
 
 // artwork found online for library albums that have none (lib/artwork.js)
 const artwork = new Artwork({ state: STATE, audit });
+// Sift's own Roon extension, to play a Recently added album (SIFT_NO_ROON=1: never connects)
+const roon = new Roon({ state: STATE, log: audit });
 // after each check, albums not yet searched are searched in the background (SIFT_ARTWORK_AUTO=0: never)
 async function autoFindArtwork() {
   try {
@@ -713,6 +716,18 @@ async function handle(req, res) {
       return json(res, 403, { error: 'Reload Sift and try again.' });
     }
     const busy = () => json(res, 409, { error: 'Another job is still running. Try again when it finishes.' });
+    // play a Recently added album in Roon: the browser sends its id, the date its cover URL
+    // carries (so an Undo that shifted the list can't play the wrong album) and a zone id
+    if ((m = /^\/api\/added\/play\/(\d+)$/.exec(p))) {
+      const body = await readBody(req);
+      const e = (await readState('added.json', []))[Number(m[1])];
+      if (!e || body.d !== e.date) return json(res, 404, { error: 'That album is no longer on Recently added. Reload the page.' });
+      try {
+        const out = await playAdded(roon, e, String(body.zone || ''));
+        if (out.result === 'found') audit({ event: 'play', id: Number(m[1]), zone: body.zone });
+        return json(res, 200, out);
+      } catch (err) { return json(res, 502, { error: err.message }); }
+    }
     if ((m = /^\/api\/art\/(\d+)$/.exec(p))) {
       // artwork for an album or a download: the picture's bytes are the one thing the browser
       // sends that isn't an id. Saved under STATE/uploads; the engine reads it from there only.
@@ -1079,6 +1094,7 @@ async function pruneSpectra() {
   }
 }
 pruneSpectra();
+if (process.env.SIFT_NO_ROON !== '1') roon.start();
 setInterval(pruneSpectra, 86400000).unref();
 for (const host of HOSTS) {
   const server = http.createServer((req, res) => {

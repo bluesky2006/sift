@@ -82,6 +82,11 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
 - `lib/roon.js`: Sift's own Roon extension ("Sift" in Roon's Settings → Extensions, enabled
   once by hand), for playing an album from Recently added. A trimmed copy of Sleeve's, sending
   only browse calls (Play Album → Play Now) and `get_zones`; its token is kept in `roon.json`.
+  `POST /api/added/play/ID` (CSRF) takes `{ d, zone }`: `d` is the date the album's cover URL
+  carries, so a list shifted by an Undo can't play the wrong album, and `zone` must be a zone
+  Roon lists right now. Roon is asked for the album by artist and title only, and the answer is
+  `{ result: 'found' }` (playing), `'not_found'` or `'no_zone'` (no zone awake). `SIFT_NO_ROON=1`
+  keeps Sift from connecting (the server tests use it).
 - `~/.local/state/sift/`: `queue.json`, `bin.json`, `overrides.json`, `history.json` (what left
   the bin: emptied, undone, failed in a batch), `notify.json` (the last jot), `covers/`,
   `spectra/`, `sift.log`, `audit.log`, `health.json`, `artwork.json` (library albums with no

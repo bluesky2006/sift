@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-const { Roon, findAlbum } = createRequire(import.meta.url)('../lib/roon.js');
+const { Roon, findAlbum, playAdded } = createRequire(import.meta.url)('../lib/roon.js');
 
 // Play finds the album by artist and title: exact first, else loose; never an unrelated album
 const lib = [
@@ -33,6 +33,28 @@ assert.equal(key({ title: 'Ho Chi Minh', artist: 'Viet' }), 'viet', 'stacked Lat
 assert.equal(key({ title: '!!!', artist: '???' }), 'punct', 'an exact name still matches');
 assert.equal(key({ title: '...', artist: '---' }), undefined, 'a name that loosens to nothing never matches loosely');
 assert.equal(key({ title: 'Blue', artist: 'Joni Mitchell' }), undefined, 'only albums, not actions');
+
+// playAdded: found, not found, no zone awake, a zone that went to sleep, and other failures thrown
+const fake = (zones, lib) => ({
+  played: null,
+  zones: async () => { if (zones instanceof Error) throw zones; return zones; },
+  async play(album, zone) {
+    if (!lib.includes(album.title)) throw Object.assign(new Error('Not found in Roon'), { code: 'not_found' });
+    if (album.title === 'Broken') throw new Error('Roon offered no Play Now');
+    this.played = { ...album, zone };
+  },
+});
+const den = [{ id: 'den', name: 'Den', state: 'stopped' }];
+const r1 = fake(den, ['Blue', 'Broken']);
+assert.deepEqual(await playAdded(r1, { artist: 'Joni Mitchell', title: 'Blue', _dest: '/x' }, 'den'), { result: 'found' });
+assert.deepEqual(r1.played, { artist: 'Joni Mitchell', title: 'Blue', zone: 'den' }, 'only artist and title go to Roon');
+assert.deepEqual(await playAdded(r1, { artist: 'A', title: 'Gone' }, 'den'), { result: 'not_found' });
+assert.equal((await playAdded(fake([], ['Blue']), { artist: 'A', title: 'Blue' }, 'den')).result, 'no_zone');
+assert.equal((await playAdded(fake(new Error('not connected to Roon'), []), { artist: 'A', title: 'Blue' }, 'den')).result, 'no_zone');
+const r2 = fake(den, ['Blue']);
+assert.equal((await playAdded(r2, { artist: 'A', title: 'Blue' }, 'kitchen')).result, 'no_zone', 'a zone Roon doesn\'t list now');
+assert.equal(r2.played, null, 'and nothing plays');
+await assert.rejects(playAdded(r1, { artist: 'A', title: 'Broken' }, 'den'), /no Play Now/);
 
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sift-roon-'));
 // a "Roon" that takes the connection and drops it mid-handshake, as one restarting does
