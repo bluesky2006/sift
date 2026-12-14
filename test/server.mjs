@@ -412,6 +412,14 @@ try {
   check((await req(adj.items[3].cover)).status === 404
     && (await req(`/api/added/play/${adj.items[3].id}`, { method: 'POST', body: { zone: 'z' }, csrf })).status === 404,
     "a removed album's cover and play are not found, never another album's");
+  // Undo frees a folder and a later Keep files a different album there: the old id still finds nothing
+  const freed = after.find((x) => x.title === 'Latest');
+  fs.writeFileSync(path.join(STATE, 'added.json'), JSON.stringify([...JSON.parse(fs.readFileSync(path.join(STATE, 'added.json'))).filter((e) => e.title !== 'Latest'),
+    { artist: 'New', title: 'Latest Replacement', date: '2026-12-13T09:00:00', how: 'keep', mbid: null, _dest: '/secret/FLAC/New/Latest' }]));
+  const reused = (await (await req('/api/added')).json()).items.find((x) => x.title === 'Latest Replacement');
+  check(reused.id !== freed.id && (await req(freed.cover)).status === 404
+    && (await req(`/api/added/play/${freed.id}`, { method: 'POST', body: { zone: 'z' }, csrf })).status === 404,
+    "an album that reuses a folder freed by Undo gets a new id; the old one finds nothing");
   fs.writeFileSync(path.join(STATE, 'added.json'), '[{"artist": "half');
   check((await req('/api/added')).status === 500, 'a damaged added.json is an error, not an empty list');
   fs.rmSync(path.join(STATE, 'added.json'));

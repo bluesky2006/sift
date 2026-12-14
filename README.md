@@ -76,8 +76,9 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   off again on Undo. `python3 bin/added.py backfill [--dry-run]` adds the ledger's new albums
   (entries with no `mp3_dirs`), dated by when each moved in; running it again adds nothing.
   The server reads it for `GET /api/added` (newest first: id, artist, title, date, how, mbid and
-  a cover URL; never `_dest`; the id is 16 hex characters hashed from the album's folder, so it
-  stays the same when an Undo takes another album off the list) and `GET /api/added/cover/ID`, which serves the Cover Art Archive's
+  a cover URL; never `_dest`; the id is 16 hex characters hashed from the album's folder, arrival date, artist and title, so it
+  stays the same when an Undo takes another album off the list, and an album that later reuses
+  a folder freed by Undo gets a new one) and `GET /api/added/cover/ID`, which serves the Cover Art Archive's
   cover by MusicBrainz id (kept in `covers/s-<mbid>.jpg`), else a picture in the album's folder
   if it lies inside the music roots, else a blank one.
 - `lib/roon.js`: Sift's own Roon extension ("Sift" in Roon's Settings → Extensions, enabled

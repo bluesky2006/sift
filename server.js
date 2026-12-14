@@ -245,8 +245,9 @@ async function readState(name, fallback) {
 // Keys starting with _ hold paths; they never leave the server, at any depth.
 const BAD = 'Something went wrong in Sift. Reload and try again.';
 
-// a Recently added album's id: its folder hashed, stable however the list changes, and no path
-const addedId = (e) => crypto.createHash('sha1').update(`added|${e._dest}`).digest('hex').slice(0, 16);
+// a Recently added album's id: this arrival hashed (folder, date, name), stable however the list
+// changes, and no path; an album that takes over a folder freed by Undo gets a new id
+const addedId = (e) => crypto.createHash('sha1').update(JSON.stringify(['added', e._dest, e.date, e.artist, e.title])).digest('hex').slice(0, 16);
 const addedById = async (id) => (await readState('added.json', [])).find((e) => addedId(e) === id);
 const pub = (v) => Array.isArray(v) ? v.map(pub)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('_')).map(([k, x]) => [k, pub(x)]))
@@ -679,8 +680,8 @@ async function handle(req, res) {
   }
 
   // Recently added (added.json): albums Simon brought in himself, newest first. id is a hash
-  // of the album's folder (one entry per folder), so it stays the album's own when an Undo
-  // takes another out of the list, and a stale page can never reach a different album.
+  // of the arrival (addedId), so it stays the album's own when an Undo takes another out of
+  // the list, and a stale page can never reach a different album, even one in the same folder.
   if (p === '/api/added' && req.method === 'GET') {
     const list = (await readState('added.json', [])).map((e) =>
       ({ id: addedId(e), ...pub(e), cover: `/api/added/cover/${addedId(e)}` }));
