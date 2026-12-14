@@ -689,6 +689,8 @@ try {
     'a board per week, headed by its Monday and count');
   check((await page.locator('.addedrow .rreason').first().textContent()) === 'Added with Add an album · 10 Dec 2026' && !(await page.content()).includes('/secret/'),
     'each row says how and when it arrived, and no folder reaches the page');
+  check(await page.evaluate(() => [...document.querySelectorAll('.addedrow .rreason')].every((e) => e.scrollWidth <= e.clientWidth)),
+    'at phone width the date beside Play wraps rather than being cut off');
   check(await page.locator('#menupop a[href="#/added"]').count() === 1, 'the menu links to it');
   // Play: this server never connects to Roon, so no zone is awake and the head says why
   await page.waitForSelector('#addzone .hint', { timeout: 8000 });
