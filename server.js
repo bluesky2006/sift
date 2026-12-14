@@ -218,7 +218,7 @@ async function folderCover(req, res, dir) {
   const small = path.join(STATE, 'covers', `f-${crypto.createHash('sha1').update(`${file}|${st.size}|${st.mtimeMs}`).digest('hex')}.jpg`);
   if (!fs.existsSync(small)) {
     await fsp.mkdir(path.dirname(small), { recursive: true });
-    const tmp = `${small}.${process.pid}.tmp.jpg`;
+    const tmp = `${small}.${process.pid}.${++tmpSeq}.tmp.jpg`;   // its own, so two requests at once can't share one
     const ok = await new Promise((resolve) => execFile(FFMPEG, ['-v', 'error', '-nostdin', '-y', '-i', file,
       '-vf', "scale='min(250,iw)':-2", '-frames:v', '1', '-q:v', '4', tmp], { timeout: 15000 }, (err) => resolve(!err)));
     if (!ok || !await fsp.rename(tmp, small).then(() => true, () => false)) {

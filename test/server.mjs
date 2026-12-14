@@ -400,6 +400,11 @@ try {
   check(sc.status === 200 && sc.headers.get('content-type') === 'image/jpeg' && dims === '250,250' && sb.length < big,
     `a large folder cover is sent shrunk to 250 px (${dims}, ${sb.length} of ${big} bytes)`);
   check(fs.readdirSync(path.join(STATE, 'covers')).some((n) => /^f-[0-9a-f]{40}\.jpg$/.test(n)), 'and the small one is kept for next time');
+  // several phones asking at once each get the small one, and no half-written file is left behind
+  for (const n of fs.readdirSync(path.join(STATE, 'covers'))) if (n.startsWith('f-')) fs.unlinkSync(path.join(STATE, 'covers', n));
+  const many = await Promise.all([1, 2, 3, 4].map(() => req(adj.items[3].cover)));
+  check(many.every((r) => r.status === 200 && r.headers.get('content-type') === 'image/jpeg'), 'four requests at once all get the shrunk cover');
+  check(!fs.readdirSync(path.join(STATE, 'covers')).some((n) => n.includes('.tmp')), 'and leave no temporary file');
   check((await req(adj.items[3].cover, { headers: { 'If-None-Match': sc.headers.get('etag') } })).status === 304, 'and a phone that has it gets Not Modified');
   for (const i of [1, 2]) {
     const oc = await req(adj.items[i].cover);
