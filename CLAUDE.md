@@ -27,5 +27,9 @@ how files move, how Undo works or how the browser caches. The early plans were r
   library over the next nights (`HEALTH_RULE`), so expect Library health to change.
 - `/mnt/roon-data` is NTFS: files deleted while open linger as `.fuse_hidden*`. Stop playback
   before moving files.
+- Roon: `lib/roon.js` is Sift's own extension, a trimmed copy of `~/sleeve/lib/roon.js` (not
+  required from there, and not Sleeve's API: wiki Sift/roon). It only sends the calls in its
+  ALLOWED set (browse, get_zones); playing is Roon's own Play Now on one album. No transport
+  control calls without asking. A fix to the connection code belongs in Sleeve's copy too.
 - No API keys in the repo; they are read from each Lidarr's `config.xml`.
 - Tests: `npm test`, `npm run ui`. Restart with `systemctl --user restart sift`.

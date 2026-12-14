@@ -79,11 +79,14 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   a cover URL; never `_dest`) and `GET /api/added/cover/ID`, which serves the Cover Art Archive's
   cover by MusicBrainz id (kept in `covers/s-<mbid>.jpg`), else a picture in the album's folder
   if it lies inside the music roots, else a blank one.
+- `lib/roon.js`: Sift's own Roon extension ("Sift" in Roon's Settings → Extensions, enabled
+  once by hand), for playing an album from Recently added. A trimmed copy of Sleeve's, sending
+  only browse calls (Play Album → Play Now) and `get_zones`; its token is kept in `roon.json`.
 - `~/.local/state/sift/`: `queue.json`, `bin.json`, `overrides.json`, `history.json` (what left
   the bin: emptied, undone, failed in a batch), `notify.json` (the last jot), `covers/`,
   `spectra/`, `sift.log`, `audit.log`, `health.json`, `artwork.json` (library albums with no
   artwork), `artwork/` (pictures found online, and the searches), `settings.json`, `staged.json` (decisions
-  waiting for approval), `added.json` (albums added by hand, see `bin/added.py`), `refetched.json` (library albums refetched from Library health and
+  waiting for approval), `added.json` (albums added by hand, see `bin/added.py`), `roon.json` (Roon's token for the Sift extension), `refetched.json` (library albums refetched from Library health and
   the copies they replaced), `pending/` (decisions in
   progress), the `lock` files and the two cron logs.
 - Cron runs `sift.py check` every 30 minutes (at :25 and :55), just after `soularr_maintenance.py`.
@@ -206,6 +209,6 @@ python3 ~/sift/bin/sift.py apply-staged 1:keep_flac,2:refetch:0  # what Approve 
 python3 ~/sift/bin/sift.py adopt PATH "label"       # put an existing folder in the bin
 python3 ~/sift/bin/sift.py strip-id3 [FOLDER...]    # cut ID3v1 tags off intact library FLACs
 systemctl --user restart sift
-npm test                                            # server and artwork tests, then engine and added.json tests in a sandbox
+npm test                                            # server, Roon and artwork tests, then engine and added.json tests in a sandbox
 npm run ui                                          # the page in headless Chrome
 ```
