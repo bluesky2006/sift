@@ -1299,6 +1299,17 @@ check([(g["how"], g["_dest"]) for g in got] == [("keep", f"{MUSIC}/FLAC/space af
       "Keep as is puts the album on the Recently added list, and the bin entry can take it off")
 check(entry["decision"] == "keep_download" and not os.path.exists(f"{DL}/Nobody")
       and os.path.isfile(f"{MUSIC}/FLAC/space afrika/Quiet_ Storm/01.flac"), "Keep as is moves the folder into the FLAC library")
+argv = sys.argv
+sys.argv = ["sift.py", "no-such-command"]
+try:
+    S.main()                                       # as the app's run ends: the arrival is seen
+except SystemExit:
+    pass
+sys.argv = argv
+check(S.ARRIVED == [f"{MUSIC}/FLAC/space afrika/Quiet_ Storm"]
+      and f"{MUSIC}/FLAC/space afrika/Quiet_ Storm" in [i["_dir"] for i in load(S.ARTWORK, {}).get("items", [])],
+      "a kept album with no picture is on Missing artwork as the run ends, not after the next check")
+S.ARRIVED.clear()
 S.lidarr = real_lidarr
 r = sift("undo", entry["id"])
 check(r.returncode == 0 and os.path.isfile(f"{DL}/Nobody/01.flac") and not os.path.exists(f"{MUSIC}/FLAC/space afrika/Quiet_ Storm"),

@@ -159,7 +159,9 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   that album's Missing artwork id as `art`, and its "No artwork" mark links to `#/art/<id>`, the
   same Edit artwork page as the Missing artwork tab: the picture is written by `sift.py art`
   (Undo from the bin), and the page goes back to Recently added, where the row shows the cover.
-  An album not yet in Missing artwork (arrived since the last Check) has a plain mark.
+  Any `sift.py` run that puts an album on the list (Keep, Add, Import) lists Missing artwork
+  again as it ends, so a new album with no picture links straight away; one copied in by hand
+  has a plain mark until the next Check.
 - An album's header says when each side's files arrived (their newest mtime, which Lidarr's
   import and rsync keep), Release details give the time too, and Newest first shows it on
   each row.

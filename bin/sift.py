@@ -133,6 +133,11 @@ def now():
     return datetime.now().isoformat(timespec="seconds")
 
 
+# albums put on Recently added by this run: once it ends, Missing artwork is listed again, so a
+# new one with no picture links to Edit artwork straight away rather than after the next check
+ARRIVED = []
+
+
 class Lock:
     """One writer at a time: the scheduled check and the web app share this."""
     def __init__(self, wait=True):
@@ -1467,6 +1472,8 @@ class Entry:
         if not new:                               # already listed: Undo must leave it there
             self.d["ops"].remove(op)
             self.journal()
+        else:
+            ARRIVED.append(dest)
 
     def ledger(self, which, key, value):
         """Set (or with value None, delete) one ledger entry, remembering the first
@@ -3543,6 +3550,13 @@ def main():
             sys.exit(__doc__)
     except RuntimeError as e:
         sys.exit(str(e))
+    finally:
+        if ARRIVED:
+            try:
+                with Lock():
+                    scan_artwork()
+            except Exception as e:
+                log(f"WARNING: albums missing artwork not listed ({e})")
 
 
 if __name__ == "__main__":
