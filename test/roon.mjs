@@ -75,6 +75,33 @@ zr.request = async () => ({ zones: [{ zone_id: 'den', display_name: 'Den', state
   now_playing: { two_line: { line1: 'Blue' } }, outputs: [{ output_id: 'o1' }] }] });
 assert.deepEqual(await zr.zones(), [{ id: 'den', name: 'Den', state: 'playing' }]);
 
+// Roon.play walks album → its first action list → Play Now, from Roon's own answers; never a stand-in
+const menuRoon = (actions) => {
+  const r = new Roon({ state: os.tmpdir() });
+  r.ready = async () => {};
+  r.sent = [];
+  const lists = { '': [{ hint: 'list', title: 'Blue', subtitle: 'Joni Mitchell', item_key: 'blue' }],
+    blue: [{ hint: 'action_list', title: 'Play Album', item_key: 'menu' }, { hint: 'action_list', title: 'All I Want', item_key: 't1' }],
+    menu: actions.map((title, i) => ({ hint: 'action', title, item_key: `a${i}` })) };
+  let at = '';
+  r.request = async (name, body) => {
+    r.sent.push([name.split('/').pop(), body.item_key]);
+    if (name.endsWith('/load')) return { items: lists[at] || [], list: { count: (lists[at] || []).length } };
+    if (body.pop_all) at = ''; else if (body.item_key) at = body.item_key;
+    return { list: { level: 1 } };
+  };
+  return r;
+};
+const good = menuRoon(['Add Next', 'Start Radio', 'Play Now', 'Queue']);
+assert.deepEqual(await good.play({ title: 'Blue', artist: 'Joni Mitchell' }, 'den'), { ok: true });
+assert.deepEqual(good.sent.filter(([v]) => v === 'browse').map(([, k]) => k), [undefined, 'blue', 'menu', 'a2'], 'browses to Play Album, then presses Play Now only');
+for (const offer of [['Add Next'], ['Start Radio'], ['Add Next', 'Start Radio', 'Queue'], []]) {
+  const bad = menuRoon(offer);
+  await assert.rejects(bad.play({ title: 'Blue', artist: 'Joni Mitchell' }, 'den'), /Play Now/, `refuses ${offer.join(', ') || 'an empty menu'}`);
+  assert.ok(!bad.sent.some(([v, k]) => v === 'browse' && /^a\d/.test(k)), 'and presses nothing in the menu');
+}
+await assert.rejects(menuRoon(['Play Now']).play({ title: 'Red', artist: 'Joni Mitchell' }, 'den'), (e) => e.code === 'not_found');
+
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sift-roon-'));
 // a "Roon" that takes the connection and drops it mid-handshake, as one restarting does
 const srv = net.createServer((c) => c.destroy());
