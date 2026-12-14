@@ -76,15 +76,15 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   off again on Undo. `python3 bin/added.py backfill [--dry-run]` adds the ledger's new albums
   (entries with no `mp3_dirs`), dated by when each moved in; running it again adds nothing.
   The server reads it for `GET /api/added` (newest first: id, artist, title, date, how, mbid and
-  a cover URL; never `_dest`) and `GET /api/added/cover/ID`, which serves the Cover Art Archive's
+  a cover URL; never `_dest`; the id is 16 hex characters hashed from the album's folder, so it
+  stays the same when an Undo takes another album off the list) and `GET /api/added/cover/ID`, which serves the Cover Art Archive's
   cover by MusicBrainz id (kept in `covers/s-<mbid>.jpg`), else a picture in the album's folder
   if it lies inside the music roots, else a blank one.
 - `lib/roon.js`: Sift's own Roon extension ("Sift" in Roon's Settings → Extensions, enabled
   once by hand), for playing an album from Recently added. A trimmed copy of Sleeve's, sending
   only browse calls (Play Album → Play Now) and `get_zones`; its token is kept in `roon.json`.
-  `POST /api/added/play/ID` (CSRF) takes `{ d, zone }`: `d` is the date the album's cover URL
-  carries, so a list shifted by an Undo can't play the wrong album, and `zone` must be a zone
-  Roon lists right now. Roon is asked for the album by artist and title only, and the answer is
+  `POST /api/added/play/ID` (CSRF) takes `{ zone }`, which must be a zone Roon lists right now;
+  an id no longer on the list is a 404, never another album. Roon is asked for the album by artist and title only, and the answer is
   `{ result: 'found' }` (playing), `'not_found'` or `'no_zone'` (no zone awake). `SIFT_NO_ROON=1`
   keeps Sift from connecting (the server tests use it).
 - `~/.local/state/sift/`: `queue.json`, `bin.json`, `overrides.json`, `history.json` (what left

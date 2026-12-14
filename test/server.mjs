@@ -384,7 +384,7 @@ try {
   check(ad.status === 200 && adj.items.map((i) => i.title).join() === 'Latest,Escapes,Away,First', 'added albums come newest first');
   check(!adt.includes('/secret') && !adt.includes(MUSIC) && !adt.includes(T) && !adt.includes('_dest') && !adt.includes('Hand/'),
     'and no path, whole or part, reaches the browser');
-  check(adj.items.every((i) => Object.keys(i).sort().join() === 'artist,cover,date,how,id,mbid,title' && i.cover.startsWith(`/api/added/cover/${i.id}?`)),
+  check(adj.items.every((i) => Object.keys(i).sort().join() === 'artist,cover,date,how,id,mbid,title' && /^[0-9a-f]{16}$/.test(i.id) && i.cover === `/api/added/cover/${i.id}`),
     'each has its name, date, how it came, and a cover URL by id');
   const ac = await req(adj.items[0].cover);
   check(ac.status === 200 && (await ac.text()) === 'jpegbytes', "one with a MusicBrainz id gets the Cover Art Archive's kept cover");
@@ -394,16 +394,24 @@ try {
     const oc = await req(adj.items[i].cover);
     check(oc.status === 200 && oc.headers.get('content-type') === 'image/gif', `a folder outside the music roots gives the blank picture (${adj.items[i].title})`);
   }
-  check((await req('/api/added/cover/9')).status === 404 && (await req('/api/added/cover/x')).status === 404, 'an unknown id is not found');
-  check((await req(`/api/added/cover/${adj.items[0].id}?d=2020-01-01T00:00:00`)).status === 404
-    && (await req(`/api/added/cover/${adj.items[0].id}`)).status === 404, "a cover URL whose date isn't that album's is not found");
-  // Play: the id and its date, plus a zone; with no Roon connected, no zone is awake
+  check((await req('/api/added/cover/0123456789abcdef')).status === 404 && (await req('/api/added/cover/0')).status === 404, 'an unknown id is not found');
+  // Play: the id and a zone; with no Roon connected, no zone is awake
   const late = adj.items[0];
-  check((await req(`/api/added/play/${late.id}`, { method: 'POST', body: { d: late.date, zone: 'z' } })).status === 403, 'play needs CSRF');
-  check((await req(`/api/added/play/${late.id}`, { method: 'POST', body: { d: '2020-01-01T00:00:00', zone: 'z' }, csrf })).status === 404
-    && (await req('/api/added/play/9', { method: 'POST', body: { d: late.date, zone: 'z' }, csrf })).status === 404, 'play an unknown or shifted id is not found');
-  const pl = await req(`/api/added/play/${late.id}`, { method: 'POST', body: { d: late.date, zone: 'z' }, csrf });
+  check((await req(`/api/added/play/${late.id}`, { method: 'POST', body: { zone: 'z' } })).status === 403, 'play needs CSRF');
+  check((await req('/api/added/play/0123456789abcdef', { method: 'POST', body: { zone: 'z' }, csrf })).status === 404
+    && (await req('/api/added/play/0', { method: 'POST', body: { zone: 'z' }, csrf })).status === 404, 'play an unknown id is not found');
+  const pl = await req(`/api/added/play/${late.id}`, { method: 'POST', body: { zone: 'z' }, csrf });
   check(pl.status === 200 && (await pl.json()).result === 'no_zone', 'with Roon not connected, play says no zone is awake');
+  // an Undo takes an album out of the list (two share a date to the second): the others keep their ids
+  const all = JSON.parse(fs.readFileSync(path.join(STATE, 'added.json')));
+  all.push({ artist: 'Twin', title: 'Same Second', date: late.date, how: 'add', mbid: null, _dest: '/secret/FLAC/Twin/Same' });
+  fs.writeFileSync(path.join(STATE, 'added.json'), JSON.stringify(all.filter((e) => e.title !== 'First')));
+  const after = (await (await req('/api/added')).json()).items;
+  check(adj.items.slice(0, 3).every((i) => after.find((x) => x.title === i.title).id === i.id)
+    && new Set(after.map((x) => x.id)).size === after.length, 'ids survive an Undo, and albums added in the same second get different ids');
+  check((await req(adj.items[3].cover)).status === 404
+    && (await req(`/api/added/play/${adj.items[3].id}`, { method: 'POST', body: { zone: 'z' }, csrf })).status === 404,
+    "a removed album's cover and play are not found, never another album's");
   fs.writeFileSync(path.join(STATE, 'added.json'), '[{"artist": "half');
   check((await req('/api/added')).status === 500, 'a damaged added.json is an error, not an empty list');
   fs.rmSync(path.join(STATE, 'added.json'));

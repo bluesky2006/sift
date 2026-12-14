@@ -245,6 +245,9 @@ async function readState(name, fallback) {
 // Keys starting with _ hold paths; they never leave the server, at any depth.
 const BAD = 'Something went wrong in Sift. Reload and try again.';
 
+// a Recently added album's id: its folder hashed, stable however the list changes, and no path
+const addedId = (e) => crypto.createHash('sha1').update(`added|${e._dest}`).digest('hex').slice(0, 16);
+const addedById = async (id) => (await readState('added.json', [])).find((e) => addedId(e) === id);
 const pub = (v) => Array.isArray(v) ? v.map(pub)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('_')).map(([k, x]) => [k, pub(x)]))
   : v;
@@ -675,18 +678,18 @@ async function handle(req, res) {
     return caaCover(res, item._mbid);
   }
 
-  // Recently added (added.json): albums Simon brought in himself, newest first. id is the
-  // album's place in the file, which only grows; an Undo can take one out and shift the rest,
-  // so the cover URL also carries the date, and a cached cover is never shown for the wrong album.
+  // Recently added (added.json): albums Simon brought in himself, newest first. id is a hash
+  // of the album's folder (one entry per folder), so it stays the album's own when an Undo
+  // takes another out of the list, and a stale page can never reach a different album.
   if (p === '/api/added' && req.method === 'GET') {
-    const list = (await readState('added.json', [])).map((e, id) =>
-      ({ id, ...pub(e), cover: `/api/added/cover/${id}?d=${encodeURIComponent(e.date)}` }));
+    const list = (await readState('added.json', [])).map((e) =>
+      ({ id: addedId(e), ...pub(e), cover: `/api/added/cover/${addedId(e)}` }));
     return json(res, 200, { items: list.sort((x, y) => String(y.date).localeCompare(String(x.date))) });
   }
   // its cover: the Cover Art Archive's by MusicBrainz id, else a picture in the album's folder
-  if ((m = /^\/api\/added\/cover\/(\d+)$/.exec(p)) && req.method === 'GET') {
-    const e = (await readState('added.json', []))[Number(m[1])];
-    if (!e || url.searchParams.get('d') !== e.date) return send(res, 404, 'not found');   // shifted by an Undo
+  if ((m = /^\/api\/added\/cover\/([0-9a-f]{16})$/.exec(p)) && req.method === 'GET') {
+    const e = await addedById(m[1]);
+    if (!e) return send(res, 404, 'not found');
     if (e.mbid) return caaCover(res, e.mbid, () => folderCover(req, res, e._dest));
     return folderCover(req, res, e._dest);
   }
@@ -716,15 +719,14 @@ async function handle(req, res) {
       return json(res, 403, { error: 'Reload Sift and try again.' });
     }
     const busy = () => json(res, 409, { error: 'Another job is still running. Try again when it finishes.' });
-    // play a Recently added album in Roon: the browser sends its id, the date its cover URL
-    // carries (so an Undo that shifted the list can't play the wrong album) and a zone id
-    if ((m = /^\/api\/added\/play\/(\d+)$/.exec(p))) {
+    // play a Recently added album in Roon: the browser sends its id and a zone id
+    if ((m = /^\/api\/added\/play\/([0-9a-f]{16})$/.exec(p))) {
       const body = await readBody(req);
-      const e = (await readState('added.json', []))[Number(m[1])];
-      if (!e || body.d !== e.date) return json(res, 404, { error: 'That album is no longer on Recently added. Reload the page.' });
+      const e = await addedById(m[1]);
+      if (!e) return json(res, 404, { error: 'That album is no longer on Recently added. Reload the page.' });
       try {
         const out = await playAdded(roon, e, String(body.zone || ''));
-        if (out.result === 'found') audit({ event: 'play', id: Number(m[1]), zone: body.zone });
+        if (out.result === 'found') audit({ event: 'play', id: m[1], zone: body.zone });
         return json(res, 200, out);
       } catch (err) { return json(res, 502, { error: err.message }); }
     }
