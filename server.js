@@ -732,7 +732,8 @@ async function handle(req, res) {
       const e = await addedById(m[1]);
       if (!e) return json(res, 404, { error: 'That album is no longer on Recently added. Reload the page.' });
       try {
-        const out = await playAdded(roon, e, String(body.zone || ''));
+        const { _err, ...out } = await playAdded(roon, e, String(body.zone || ''));
+        if (_err) audit({ event: 'roon-error', id: m[1], error: _err });
         if (out.result === 'found') audit({ event: 'play', id: m[1], zone: body.zone });
         return json(res, 200, out);
       } catch (err) { audit({ event: 'roon-error', id: m[1], error: err.message }); return json(res, 502, { error: plain(err) }); }

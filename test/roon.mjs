@@ -66,6 +66,7 @@ for (const raw of ['Roon: InvalidRequest — /mnt/roon-data/music-flac/A/B/01.fl
 assert.ok(!/\//.test(plain(undefined)));
 const leaky = fake(new Error('Roon: Error — /mnt/roon-data/music-flac/x.flac'), []);
 assert.ok(!/\//.test((await playAdded(leaky, { artist: 'A', title: 'Blue' }, 'den')).error), 'no_zone hides Roon\'s text');
+assert.match((await playAdded(leaky, { artist: 'A', title: 'Blue' }, 'den'))._err, /x\.flac/, 'Roon\'s text kept for audit.log');
 
 // zones: only id, name and state reach the browser, never Roon's now playing or outputs
 const zr = new Roon({ state: os.tmpdir() });

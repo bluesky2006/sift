@@ -406,6 +406,8 @@ try {
   const pl = await req(`/api/added/play/${late.id}`, { method: 'POST', body: { zone: 'z' }, csrf });
   const plj = pl.status === 200 && await pl.json();
   check(plj && plj.result === 'no_zone' && !JSON.stringify(plj).includes('/'), 'with Roon not connected, play says no zone is awake, and no path');
+  check(!('_err' in plj) && fs.readFileSync(path.join(STATE, 'audit.log'), 'utf8').split('\n').some((l) => l.includes('"roon-error"') && l.includes(late.id) && l.includes('not connected to Roon')),
+    'the zone lookup failure goes to audit.log as roon-error, not to the browser');
   // an Undo takes an album out of the list (two share a date to the second): the others keep their ids
   const all = JSON.parse(fs.readFileSync(path.join(STATE, 'added.json')));
   all.push({ artist: 'Twin', title: 'Same Second', date: late.date, how: 'add', mbid: null, _dest: '/secret/FLAC/Twin/Same' });
