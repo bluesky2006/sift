@@ -83,7 +83,7 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   if it lies inside the music roots, shrunk by ffmpeg to 250 px and kept in `covers/f-<hash>.jpg`
   (named after the file, size and time; revalidated by the original's ETag), else a blank one.
 - `lib/roon.js`: Sift's own Roon extension ("Sift" in Roon's Settings → Extensions, enabled
-  once by hand), for playing an album from Recently added. A trimmed copy of Sleeve's, sending
+  once by hand), for playing an album from Recently added. A trimmed copy of Sleeve's (why: wiki Sift/roon), sending
   only browse calls (Play Album → Play Now) and `get_zones`; its token is kept in `roon.json`.
   `GET /api/zones` lists the zones awake now as `{ zones: [{ id, name, state }] }` (empty, with
   an `error` saying why, when Roon is down or Sift isn't enabled there), for Play's zone picker.
