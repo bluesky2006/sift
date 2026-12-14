@@ -167,6 +167,10 @@ a.row:hover { border-color: var(--text); text-decoration: none; }
 /* Recently added: rows have no page of their own, so a long title wraps to two lines instead of
    losing the album, and a square with no cover says so rather than looking unloaded */
 .addedrow .rtitle { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.addedrow .rnote { color: var(--bad); font-size: 13px; }
+.zonepick { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.zonepick select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; max-width: 12em; }
+.zonepick .hint { color: var(--muted); }
 .addedrow .thumb.none { display: grid; place-items: center; text-align: center; padding: 2px; }
 .addedrow .thumb.none::after { content: 'No artwork'; color: var(--muted); font: 500 10px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
 .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }

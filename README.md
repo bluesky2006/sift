@@ -151,7 +151,10 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
 - **Recently added** (⋯ menu, `#/added`): the albums you brought in yourself (`added.json`, read
   through `GET /api/added`), newest first, a board per week (headed by its Monday), each row
   with its cover (or a "No artwork" mark), how it came in and the day; a long title wraps to two
-  lines. FLAC upgrades of MP3s are never listed.
+  lines. FLAC upgrades of MP3s are never listed. Each row has **Play**, which plays the album in
+  Roon in the zone picked at the top (**Play in**, as Sleeve's: zones awake now, the last choice
+  kept on that phone). Playing shows as a toast; "Not found in Roon", or a zone that has gone to
+  sleep, shows on the row. With no zone awake the picker says why, and Play looks again first.
 - An album's header says when each side's files arrived (their newest mtime, which Lidarr's
   import and rsync keep), Release details give the time too, and Newest first shows it on
   each row.

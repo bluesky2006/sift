@@ -1879,14 +1879,52 @@ async function renderAdded() {
     if (!weeks.length || weeks[weeks.length - 1][0] !== w) weeks.push([w, []]);
     weeks[weeks.length - 1][1].push(a);
   }
-  view.innerHTML = `<div class="qhead"><h2>Recently added <span class="count">${items.length}</span></h2></div>
+  view.innerHTML = `<div class="qhead"><h2>Recently added <span class="count">${items.length}</span></h2>
+    ${items.length ? '<label class="zonepick"><span>Play in</span><span id="addzone"><span class="spinner"></span></span></label>' : ''}</div>
     <p class="blurb">Albums you added yourself, newest first. FLAC upgrades of MP3s you already had are left out.</p>
     ${weeks.length ? weeks.map(([w, list]) => `<div class="board"><div class="bandhead"><span>Week of ${w}</span><span>${list.length} ${list.length === 1 ? 'album' : 'albums'}</span></div>
       ${list.map((a) => `<div class="row addedrow"><img class="thumb" src="${esc(a.cover)}" alt="" loading="lazy">
         <span class="rtext"><span class="rtitle">${esc(a.artist)} — ${esc(a.title)}</span>
-        <span class="rreason">${esc(HOW_WORDS[a.how] || a.how)} · ${day(a.date)}</span></span></div>`).join('')}</div>`).join('')
+        <span class="rreason">${esc(HOW_WORDS[a.how] || a.how)} · ${day(a.date)}</span><span class="rnote" hidden></span></span>
+        <button class="small" data-play="${esc(a.id)}">Play</button></div>`).join('')}</div>`).join('')
     : '<p class="empty">Nothing added yet. Albums you add, import, or keep from Downloads or the queue show up here.</p>'}`;
   noCover(view);
+  if (!items.length) return;
+  fillZones();
+  view.querySelectorAll('[data-play]').forEach((b) => { b.onclick = () => playAdded(b); });
+}
+
+// Play's zone picker, as Sleeve's: Roon's zones awake now, the last one chosen kept on this
+// phone. With none awake it says so (Roon's reason if it gave one) instead of a picker.
+async function fillZones() {
+  let z;
+  try { z = await api('/api/zones'); } catch (e) { z = { zones: [], error: e.message }; }
+  const box = $('addzone');
+  if (!box) return z.zones;
+  const cur = localStorage.getItem('sift-zone');
+  box.innerHTML = z.zones.length
+    ? `<select id="zone" aria-label="Zone">${z.zones.map((x) => `<option value="${esc(x.id)}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}${x.state === 'playing' ? ' (playing)' : ''}</option>`).join('')}</select>`
+    : `<span class="hint">${esc(z.error || 'No Roon zone is awake')}</span>`;
+  if ($('zone')) $('zone').onchange = () => localStorage.setItem('sift-zone', $('zone').value);
+  return z.zones;
+}
+
+// Play one album in the chosen zone; Roon's answer lands on the row, except Playing (a toast)
+async function playAdded(b) {
+  const note = b.closest('.row').querySelector('.rnote');
+  const say = (t) => { note.textContent = t; note.hidden = !t; };
+  say('');
+  // no zone was awake when the page opened: look again, since one may have woken since
+  if (!$('zone') && !(await fillZones()).length) return say('No Roon zone is awake. Wake one in Roon, then press Play again.');
+  const zone = $('zone');
+  b.disabled = true;
+  try {
+    const r = await api(`/api/added/play/${b.dataset.play}`, { zone: zone.value });
+    if (r.result === 'found') toast(`Playing in ${zone.selectedOptions[0].textContent.replace(/ \(playing\)$/, '')}`);
+    else if (r.result === 'not_found') say('Not found in Roon');
+    else { say(r.error || 'No Roon zone is awake'); fillZones(); }
+  } catch (e) { say(e.message); }
+  b.disabled = false;
 }
 
 // ---- history -----------------------------------------------------------------
