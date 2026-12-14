@@ -713,6 +713,9 @@ try {
   check(JSON.stringify(plays[0]) === JSON.stringify([ids[0], { zone: 'z1' }]) && (await page.locator('#toast').textContent()) === 'Playing in Kitchen'
     && await page.locator('#zone option').nth(1).textContent() === 'Lounge (playing)',
     'Play looks for a zone again, sends only the id and a zone, and says where it plays');
+  check(await page.evaluate(() => [...document.querySelectorAll('.addedrow [data-play]'), document.querySelector('#zone')].every((e) => e.getBoundingClientRect().height >= 44))
+    && await page.getByRole('button', { name: 'Play Newest — Added in Roon' }).count() === 1 && await page.getByRole('combobox', { name: /^Play in/ }).count() === 1
+    && await page.locator('.addedrow .rnote[role="status"]').count() === 3, 'Play and the picker are thumb-sized, each Play names its album, the picker is Play in, and row notes are announced');
   await page.selectOption('#zone', 'z2');
   await page.locator('.addedrow [data-play]').nth(1).click();
   await page.waitForSelector('.addedrow .rnote:not([hidden])');

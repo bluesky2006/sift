@@ -172,6 +172,8 @@ a.row:hover { border-color: var(--text); text-decoration: none; }
 .zonepick { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .zonepick select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; max-width: 12em; }
 .zonepick .hint { color: var(--muted); }
+/* a thumb's target on a phone: Play and the zone picker at least 44px tall */
+.addedrow [data-play], .zonepick select { min-height: 44px; }
 .addedrow .thumb.none { display: grid; place-items: center; text-align: center; padding: 2px; }
 .addedrow .thumb.none::after { content: 'No artwork'; color: var(--muted); font: 500 10px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
 /* a link when Sift knows the files have no picture: it opens that album's Edit artwork */

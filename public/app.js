@@ -1887,8 +1887,8 @@ async function renderAdded() {
       ${list.map((a) => `<div class="row addedrow">${a.art ? `<a class="thumb none" href="#/art/${a.art}" data-artfix aria-label="No artwork: find a picture for ${esc(a.title)}"></a>`
     : `<img class="thumb" src="${esc(a.cover)}${artStamp}" alt="" loading="lazy">`}
         <span class="rtext"><span class="rtitle">${esc(a.artist)} — ${esc(a.title)}</span>
-        <span class="rreason">${esc(HOW_WORDS[a.how] || a.how)} · ${day(a.date)}</span><span class="rnote" hidden></span></span>
-        <button class="small" data-play="${esc(a.id)}">Play</button></div>`).join('')}</div>`).join('')
+        <span class="rreason">${esc(HOW_WORDS[a.how] || a.how)} · ${day(a.date)}</span><span class="rnote" role="status" hidden></span></span>
+        <button class="small" data-play="${esc(a.id)}" aria-label="Play ${esc(a.artist)} — ${esc(a.title)} in Roon">Play</button></div>`).join('')}</div>`).join('')
     : '<p class="empty">Nothing added yet. Albums you add, import, or keep from Downloads or the queue show up here.</p>'}`;
   noCover(view);
   // the album's files have no picture: its Edit artwork page, which comes back here once one is written
@@ -1907,7 +1907,7 @@ async function fillZones() {
   if (!box) return z.zones;
   const cur = localStorage.getItem('sift-zone');
   box.innerHTML = z.zones.length
-    ? `<select id="zone" aria-label="Zone">${z.zones.map((x) => `<option value="${esc(x.id)}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}${x.state === 'playing' ? ' (playing)' : ''}</option>`).join('')}</select>`
+    ? `<select id="zone">${z.zones.map((x) => `<option value="${esc(x.id)}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}${x.state === 'playing' ? ' (playing)' : ''}</option>`).join('')}</select>`
     : `<span class="hint">${esc(z.error || 'No Roon zone is awake')}</span>`;
   if ($('zone')) $('zone').onchange = () => localStorage.setItem('sift-zone', $('zone').value);
   return z.zones;
