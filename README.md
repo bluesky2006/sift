@@ -79,8 +79,9 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   a cover URL; never `_dest`; the id is 16 hex characters hashed from the album's folder, arrival date, artist and title, so it
   stays the same when an Undo takes another album off the list, and an album that later reuses
   a folder freed by Undo gets a new one) and `GET /api/added/cover/ID`, which serves the Cover Art Archive's
-  cover by MusicBrainz id (kept in `covers/s-<mbid>.jpg`), else a picture in the album's folder
-  if it lies inside the music roots, else a blank one.
+  cover by MusicBrainz id (kept in `covers/s-<mbid>.jpg`, 250 px), else a picture in the album's folder
+  if it lies inside the music roots, shrunk by ffmpeg to 250 px and kept in `covers/f-<hash>.jpg`
+  (named after the file, size and time; revalidated by the original's ETag), else a blank one.
 - `lib/roon.js`: Sift's own Roon extension ("Sift" in Roon's Settings → Extensions, enabled
   once by hand), for playing an album from Recently added. A trimmed copy of Sleeve's, sending
   only browse calls (Play Album → Play Now) and `get_zones`; its token is kept in `roon.json`.
@@ -149,7 +150,8 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
 - **History**: every decision and what became of it, with totals.
 - **Recently added** (⋯ menu, `#/added`): the albums you brought in yourself (`added.json`, read
   through `GET /api/added`), newest first, a board per week (headed by its Monday), each row
-  with its cover, how it came in and the day. FLAC upgrades of MP3s are never listed.
+  with its cover (or a "No artwork" mark), how it came in and the day; a long title wraps to two
+  lines. FLAC upgrades of MP3s are never listed.
 - An album's header says when each side's files arrived (their newest mtime, which Lidarr's
   import and rsync keep), Release details give the time too, and Newest first shows it on
   each row.

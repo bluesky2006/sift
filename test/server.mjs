@@ -390,6 +390,17 @@ try {
   check(ac.status === 200 && (await ac.text()) === 'jpegbytes', "one with a MusicBrainz id gets the Cover Art Archive's kept cover");
   const fc = await req(adj.items[3].cover);
   check(fc.status === 200 && fc.headers.get('content-type') === 'image/png' && (await fc.text()) === 'pngcover', 'one without gets its folder picture, cover first');
+  // a real folder picture is shrunk to 250 px, kept, and still revalidated by its own ETag
+  execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=red:s=1200x1200', '-frames:v', '1', path.join(MUSIC, 'Hand/Made/Cover.png')]);
+  const big = fs.statSync(path.join(MUSIC, 'Hand/Made/Cover.png')).size;
+  const sc = await req(adj.items[3].cover);
+  const sb = Buffer.from(await sc.arrayBuffer());
+  fs.writeFileSync(path.join(T, 'small.jpg'), sb);
+  const dims = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path.join(T, 'small.jpg')]).toString().trim();
+  check(sc.status === 200 && sc.headers.get('content-type') === 'image/jpeg' && dims === '250,250' && sb.length < big,
+    `a large folder cover is sent shrunk to 250 px (${dims}, ${sb.length} of ${big} bytes)`);
+  check(fs.readdirSync(path.join(STATE, 'covers')).some((n) => /^f-[0-9a-f]{40}\.jpg$/.test(n)), 'and the small one is kept for next time');
+  check((await req(adj.items[3].cover, { headers: { 'If-None-Match': sc.headers.get('etag') } })).status === 304, 'and a phone that has it gets Not Modified');
   for (const i of [1, 2]) {
     const oc = await req(adj.items[i].cover);
     check(oc.status === 200 && oc.headers.get('content-type') === 'image/gif', `a folder outside the music roots gives the blank picture (${adj.items[i].title})`);

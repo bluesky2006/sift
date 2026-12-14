@@ -107,7 +107,7 @@ fs.writeFileSync(path.join(STATE, 'downloads.json'), JSON.stringify({ checked: n
 }] }));
 // Recently added: two albums in one week and an older one, out of order in the file
 fs.writeFileSync(path.join(STATE, 'added.json'), JSON.stringify([
-  { artist: 'Older', title: 'Kept', date: '2026-11-20T10:00:00', how: 'keep', mbid: null, _dest: '/secret/Older/Kept' },
+  { artist: 'Older', title: 'Kept With A Title Long Enough To Need A Second Line On A Phone, And Then Some More Words Past It', date: '2026-11-20T10:00:00', how: 'keep', mbid: null, _dest: '/secret/Older/Kept' },
   { artist: 'Newest', title: 'Added', date: '2026-12-10T09:00:00', how: 'add', mbid: null, _dest: '/secret/Newest/Added' },
   { artist: 'Middle', title: 'Imported', date: '2026-12-08T09:00:00', how: 'import', mbid: null, _dest: '/secret/Middle/Imported' }]));
 fs.writeFileSync(path.join(STATE, 'bin.json'), JSON.stringify({ entries: [
@@ -676,8 +676,15 @@ try {
   console.log('recently added');
   await page.evaluate(() => { location.hash = '#/added'; });
   await page.waitForSelector('.addedrow');
-  check(JSON.stringify(await page.locator('.addedrow .rtitle').allTextContents()) === JSON.stringify(['Newest — Added', 'Middle — Imported', 'Older — Kept']),
+  check(JSON.stringify(await page.locator('.addedrow .rtitle').allTextContents()) === JSON.stringify(['Newest — Added', 'Middle — Imported', 'Older — Kept With A Title Long Enough To Need A Second Line On A Phone, And Then Some More Words Past It']),
     'Recently added lists albums newest first');
+  // at phone width (390) a long title wraps to two lines, no more, and a cover-less square says so
+  const [oneLine, longTitle] = await page.evaluate(() => [...document.querySelectorAll('.addedrow .rtitle')].filter((_, i) => i !== 1)
+    .map((e) => e.getBoundingClientRect().height));
+  check(longTitle > oneLine * 1.5 && longTitle < oneLine * 2.5, `a long title wraps to two lines (${oneLine} → ${longTitle} px)`);
+  await page.waitForSelector('.addedrow span.thumb.none');
+  check(await page.evaluate(() => [...document.querySelectorAll('.addedrow .thumb')].every((t) => t.matches('span.none')
+    && getComputedStyle(t, '::after').content === '"No artwork"')), 'a row with no cover shows a No artwork mark');
   check(JSON.stringify(await page.locator('#view .bandhead').allTextContents()) === JSON.stringify(['Week of 7 Dec 20262 albums', 'Week of 16 Nov 20261 album']),
     'a board per week, headed by its Monday and count');
   check((await page.locator('.addedrow .rreason').first().textContent()) === 'Added with Add an album · 10 Dec 2026' && !(await page.content()).includes('/secret/'),

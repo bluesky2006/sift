@@ -164,6 +164,11 @@ a.row:hover { border-color: var(--text); text-decoration: none; }
 .rtext { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .rtitle { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rreason { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Recently added: rows have no page of their own, so a long title wraps to two lines instead of
+   losing the album, and a square with no cover says so rather than looking unloaded */
+.addedrow .rtitle { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.addedrow .thumb.none { display: grid; place-items: center; text-align: center; padding: 2px; }
+.addedrow .thumb.none::after { content: 'No artwork'; color: var(--muted); font: 500 10px/1.2 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
 .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .badge { font-weight: 600; font-size: 11px; line-height: 1.5; padding: 0 6px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
 .badge.flac, .badge.mp3 { font-family: var(--mono); font-weight: 500; }

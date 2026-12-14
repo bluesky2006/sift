@@ -200,8 +200,10 @@ async function caaCover(res, mbid, fallback = () => noCover(res)) {
   return send(res, 200, data, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=86400' });
 }
 
-// The picture in an album's folder (cover/folder/front first), only inside the music roots.
-// shortcut: served as it is, so a 15 MB scan is sent whole; shrink through the engine if pages crawl
+// The picture in an album's folder (cover/folder/front first), only inside the music roots,
+// shrunk by ffmpeg to 250 px (the Cover Art Archive's size) and kept in covers/f-*.jpg, named
+// after the file, its size and time, so a new picture gets a new one; the original if ffmpeg fails.
+// shortcut: covers/f-*.jpg are never pruned (~20 KB each); prune with s-*.jpg if it grows
 async function folderCover(req, res, dir) {
   const real = await fsp.realpath(String(dir || '')).catch(() => null);
   const names = real && AUDIO_ROOTS.some((r) => real.startsWith(r + '/')) ? await fsp.readdir(real).catch(() => []) : [];
@@ -213,7 +215,18 @@ async function folderCover(req, res, dir) {
   const st = await fsp.stat(file);
   const etag = etagOf(st);
   if (notModified(req, res, etag)) return;
-  return send(res, 200, await fsp.readFile(file), { 'Content-Type': /\.png$/i.test(file) ? 'image/png' : 'image/jpeg', 'Cache-Control': REVALIDATE, ETag: etag });
+  const small = path.join(STATE, 'covers', `f-${crypto.createHash('sha1').update(`${file}|${st.size}|${st.mtimeMs}`).digest('hex')}.jpg`);
+  if (!fs.existsSync(small)) {
+    await fsp.mkdir(path.dirname(small), { recursive: true });
+    const tmp = `${small}.${process.pid}.tmp.jpg`;
+    const ok = await new Promise((resolve) => execFile(FFMPEG, ['-v', 'error', '-nostdin', '-y', '-i', file,
+      '-vf', "scale='min(250,iw)':-2", '-frames:v', '1', '-q:v', '4', tmp], { timeout: 15000 }, (err) => resolve(!err)));
+    if (!ok || !await fsp.rename(tmp, small).then(() => true, () => false)) {
+      await fsp.unlink(tmp).catch(() => {});
+      return send(res, 200, await fsp.readFile(file), { 'Content-Type': /\.png$/i.test(file) ? 'image/png' : 'image/jpeg', 'Cache-Control': REVALIDATE, ETag: etag });
+    }
+  }
+  return send(res, 200, await fsp.readFile(small), { 'Content-Type': 'image/jpeg', 'Cache-Control': REVALIDATE, ETag: etag });
 }
 
 async function serveStatic(res, name) {
