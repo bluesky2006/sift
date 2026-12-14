@@ -6,7 +6,26 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-const { Roon } = createRequire(import.meta.url)('../lib/roon.js');
+const { Roon, findAlbum } = createRequire(import.meta.url)('../lib/roon.js');
+
+// Play finds the album by artist and title: exact first, else loose; never an unrelated album
+const lib = [
+  { hint: 'list', title: '夜に駆ける', subtitle: 'YOASOBI', item_key: 'yoasobi' },
+  { hint: 'list', title: 'ガラス', subtitle: '中島みゆき', item_key: 'garasu' },
+  { hint: 'list', title: 'Sigur Rós', subtitle: 'Ágætis byrjun', item_key: 'sigur' },
+  { hint: 'list', title: '!!!', subtitle: '???', item_key: 'punct' },
+  { hint: 'action_list', title: 'Blue', subtitle: 'Joni Mitchell', item_key: 'action' },
+];
+const key = (want) => (findAlbum(lib, want) || {}).item_key;
+assert.equal(key({ title: '夜に駆ける', artist: 'YOASOBI' }), 'yoasobi');
+assert.equal(key({ title: '夜に駆ける', artist: 'yoasobi' }), 'yoasobi', 'case is loose');
+assert.equal(key({ title: 'sigur ros', artist: 'Agaetis byrjun' }) ?? 'none', 'none', 'æ is a letter of its own');
+assert.equal(key({ title: 'Sigur Ros', artist: 'Ágætis byrjun' }), 'sigur', 'Latin accents are loose');
+assert.equal(key({ title: '別の歌', artist: '別の人' }), undefined, 'other Japanese names don\'t match');
+assert.equal(key({ title: 'カラス', artist: '中島みゆき' }), undefined, 'dakuten count: カラス is not ガラス');
+assert.equal(key({ title: '!!!', artist: '???' }), 'punct', 'an exact name still matches');
+assert.equal(key({ title: '...', artist: '---' }), undefined, 'a name that loosens to nothing never matches loosely');
+assert.equal(key({ title: 'Blue', artist: 'Joni Mitchell' }), undefined, 'only albums, not actions');
 
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'sift-roon-'));
 // a "Roon" that takes the connection and drops it mid-handshake, as one restarting does
