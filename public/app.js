@@ -1919,13 +1919,13 @@ async function playAdded(b) {
   const say = (t) => { note.textContent = t; note.hidden = !t; };
   say('');
   // no zone was awake when the page opened: look again, since one may have woken since
-  if (!$('zone') && !(await fillZones()).length) return say('No Roon zone is awake. Wake one in Roon, then press Play again.');
+  if (!$('zone') && !(await fillZones()).length) return say('No Roon zone is awake. Wake one in Roon, then tap Play again.');
   const zone = $('zone');
   b.disabled = true;
   try {
     const r = await api(`/api/added/play/${b.dataset.play}`, { zone: zone.value });
     if (r.result === 'found') toast(`Playing in ${zone.selectedOptions[0].textContent.replace(/ \(playing\)$/, '')}`);
-    else if (r.result === 'not_found') say('Not found in Roon');
+    else if (r.result === 'not_found') say('Roon doesn\'t have this album.');
     else { say(r.error || 'No Roon zone is awake'); fillZones(); }
   } catch (e) { say(e.message); }
   b.disabled = false;

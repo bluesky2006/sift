@@ -438,7 +438,7 @@ try {
   // Play: the id and a zone; with no Roon connected, no zone is awake
   const zn = await req('/api/zones');
   const znj = zn.status === 200 && await zn.json();
-  check(znj && Array.isArray(znj.zones) && !znj.zones.length && /not connected to Roon/.test(znj.error), 'with Roon not connected, zones is an empty list and the reason');
+  check(znj && Array.isArray(znj.zones) && !znj.zones.length && /can't reach Roon/.test(znj.error), 'with Roon not connected, zones is an empty list and the reason');
   const late = adj.items[0];
   check((await req(`/api/added/play/${late.id}`, { method: 'POST', body: { zone: 'z' } })).status === 403, 'play needs CSRF');
   check((await req('/api/added/play/0123456789abcdef', { method: 'POST', body: { zone: 'z' }, csrf })).status === 404

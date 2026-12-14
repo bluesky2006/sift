@@ -153,7 +153,7 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   with its cover (or a "No artwork" mark), how it came in and the day; a long title wraps to two
   lines. FLAC upgrades of MP3s are never listed. Each row has **Play**, which plays the album in
   Roon in the zone picked at the top (**Play in**, as Sleeve's: zones awake now, the last choice
-  kept on that phone). Playing shows as a toast; "Not found in Roon", or a zone that has gone to
+  kept on that phone). Playing shows as a toast; "Roon doesn't have this album.", or a zone that has gone to
   sleep, shows on the row. With no zone awake the picker says why, and Play looks again first.
   An album whose files have no picture (its folder is in Missing artwork, `artwork.json`) gets
   that album's Missing artwork id as `art`, and its "No artwork" mark links to `#/art/<id>`, the

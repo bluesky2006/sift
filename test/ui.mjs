@@ -695,7 +695,7 @@ try {
   // Play: this server never connects to Roon (SIFT_NO_ROON), so no zone is awake and the head says why
   await page.waitForSelector('#addzone .hint', { timeout: 8000 });
   const awayHint = await page.locator('#addzone .hint').textContent();
-  check(awayHint === 'not connected to Roon' && await page.locator('.addedrow [data-play]').count() === 3,
+  check(awayHint === 'Sift can\'t reach Roon just now. Tap Play again in a minute.' && await page.locator('.addedrow [data-play]').count() === 3,
     `each row has Play, and with Roon away the zone picker says so (${awayHint})`);
   const plays = [];
   let zoneList = [{ id: 'z1', name: 'Kitchen', state: 'stopped' }, { id: 'z2', name: 'Lounge', state: 'playing' }];
@@ -703,7 +703,7 @@ try {
   await page.route('**/api/added/play/*', (r) => {
     const body = r.request().postDataJSON();
     plays.push([r.request().url().split('/').pop(), body]);
-    const result = plays.length === 1 ? { result: 'found' } : plays.length === 2 ? { result: 'not_found' } : { result: 'no_zone', error: 'That zone isn\'t awake' };
+    const result = plays.length === 1 ? { result: 'found' } : plays.length === 2 ? { result: 'not_found' } : { result: 'no_zone', error: 'That zone has gone to sleep. Pick another.' };
     r.fulfill({ contentType: 'application/json', body: JSON.stringify(result) });
   });
   await page.locator('.addedrow [data-play]').first().click();
@@ -719,12 +719,12 @@ try {
   await page.selectOption('#zone', 'z2');
   await page.locator('.addedrow [data-play]').nth(1).click();
   await page.waitForSelector('.addedrow .rnote:not([hidden])');
-  check(JSON.stringify(plays[1]) === JSON.stringify([ids[1], { zone: 'z2' }]) && (await page.locator('.addedrow').nth(1).locator('.rnote').textContent()) === 'Not found in Roon'
-    && await page.evaluate(() => localStorage.getItem('sift-zone')) === 'z2', 'an album Roon lacks says Not found in Roon on its row, and the zone is kept');
+  check(JSON.stringify(plays[1]) === JSON.stringify([ids[1], { zone: 'z2' }]) && (await page.locator('.addedrow').nth(1).locator('.rnote').textContent()) === 'Roon doesn\'t have this album.'
+    && await page.evaluate(() => localStorage.getItem('sift-zone')) === 'z2', 'an album Roon lacks says so on its row, and the zone is kept');
   zoneList = [];
   await page.locator('.addedrow [data-play]').nth(2).click();
   await page.waitForSelector('#addzone .hint');
-  check((await page.locator('.addedrow').nth(2).locator('.rnote').textContent()) === 'That zone isn\'t awake'
+  check((await page.locator('.addedrow').nth(2).locator('.rnote').textContent()) === 'That zone has gone to sleep. Pick another.'
     && (await page.locator('#addzone .hint').textContent()) === 'No Roon zone is awake', 'a zone gone to sleep says so on the row, and the picker gives way to No Roon zone is awake');
   await page.unroute('**/api/zones');
   await page.unroute('**/api/added/play/*');

@@ -57,8 +57,9 @@ assert.equal(r2.played, null, 'and nothing plays');
 await assert.rejects(playAdded(r1, { artist: 'A', title: 'Broken' }, 'den'), /no Play Now/);
 
 // errors reaching the browser: Sift's own messages as they are, never Roon's or Node's text (a path)
-assert.equal(plain(new Error('not connected to Roon')), 'not connected to Roon');
-assert.equal(plain(new Error('Roon offered no Play Now')), 'Roon offered no Play Now');
+assert.equal(plain(new Error('not connected to Roon')), 'Sift can\'t reach Roon just now. Tap Play again in a minute.');
+assert.equal(plain(new Error('Roon offered no Play Now')), 'Roon can\'t play this album.');
+assert.equal(plain(new Error('Roon: InvalidRequest')), 'Roon couldn\'t play that. Tap Play again.');
 for (const raw of ['Roon: InvalidRequest — /mnt/roon-data/music-flac/A/B/01.flac unreadable',
   "ENOENT: no such file or directory, open '/home/simon/sift/state/roon.json'"]) {
   assert.ok(!/\//.test(plain(new Error(raw))), 'no path from ' + raw);
