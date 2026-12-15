@@ -3,11 +3,12 @@
 Kept apart from flac-migrated.json (the migration's ledger, which soularr_dupes reads) and
 from bin.json (whose records go when the bin is emptied). Nothing here is ever pruned.
 
-Each entry: artist, title, date (ISO, when it arrived), how (one of HOW), mbid (or None),
-and _dest, the album's folder in the library. Keys starting with "_" never leave the server.
+Each entry: id (16 hex characters, given once when it arrives and never changed), artist,
+title, date (ISO, when it arrived), how (one of HOW), mbid (or None), and _dest, the album's
+folder in the library. Keys starting with "_" never leave the server.
 An album is listed once: a second add with the same folder or MusicBrainz id is ignored.
 """
-import fcntl, json, os
+import fcntl, hashlib, json, os, secrets
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -30,11 +31,31 @@ def newest(path=ADDED):
     return sorted(load(path), key=lambda e: e["date"], reverse=True)
 
 
+def legacy_id(e):
+    """The id an entry from before stored ids had: the server's old hash of the arrival, so links
+    already on a page keep working once it is written in. Must match addedId in server.js."""
+    key = json.dumps(["added", e["_dest"], e["date"], e["artist"], e["title"]], ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha1(key.encode()).hexdigest()[:16]
+
+
+def _new_id(entries):
+    taken = {x["id"] for x in entries}
+    while (i := secrets.token_hex(8)) in taken:
+        pass
+    return i
+
+
 @contextmanager
 def _locked(path):
     with open(path + ".lock", "w") as lk:           # the web app, the nightly scan and backfill may overlap
         fcntl.flock(lk, fcntl.LOCK_EX)
-        yield load(path)
+        entries = load(path)
+        old = [x for x in entries if "id" not in x]
+        for x in old:                               # written in once, at the first change after stored ids came in
+            x["id"] = legacy_id(x)
+        if old:
+            _save(path, entries)
+        yield entries
 
 
 def _save(path, entries):
@@ -59,30 +80,36 @@ def _known(entries, e):
     return any(x["_dest"] == e["_dest"] or (e["mbid"] and x["mbid"] == e["mbid"]) for x in entries)
 
 
-def add_many(albums, path=ADDED):
-    """albums: dicts of _entry's arguments. Returns how many were new; one write for all."""
+def _add_many(albums, path):
     new = [_entry(**a) for a in albums]             # all checked before anything is written
     with _locked(path) as entries:
-        n = 0
+        ids = []
         for e in new:
             if not _known(entries, e):
-                entries.append(e)
-                n += 1
-        if n:
+                entries.append({"id": _new_id(entries), **e})
+                ids.append(entries[-1]["id"])
+        if ids:
             _save(path, entries)
-    return n
+    return ids
+
+
+def add_many(albums, path=ADDED):
+    """albums: dicts of _entry's arguments. Returns how many were new; one write for all."""
+    return len(_add_many(albums, path))
 
 
 def add(artist, title, how, dest, date=None, mbid=None, path=ADDED):
-    """Record one arrival. True if it was new."""
-    return add_many([dict(artist=artist, title=title, how=how, dest=dest, date=date, mbid=mbid)], path) == 1
+    """Record one arrival. Its new id, or None if it was already listed."""
+    ids = _add_many([dict(artist=artist, title=title, how=how, dest=dest, date=date, mbid=mbid)], path)
+    return ids[0] if ids else None
 
 
-def remove(dest, path=ADDED):
-    """Undo of an arrival (Keep as is moved back). True if it was listed."""
+def remove(dest, path=ADDED, id=None):
+    """Undo of an arrival (Keep as is moved back): the entry with that id, or for an Undo
+    recorded before ids were stored, the one in that folder. True if it was listed."""
     dest = os.path.normpath(dest)
     with _locked(path) as entries:
-        kept = [x for x in entries if x["_dest"] != dest]
+        kept = [x for x in entries if (x["id"] != id if id else x["_dest"] != dest)]
         if len(kept) < len(entries):
             _save(path, kept)
     return len(kept) < len(entries)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """bin/added.py: the permanent added.json (append, dedupe, atomic write, newest first)."""
-import json, os, sys, tempfile
+import json, os, re, sys, tempfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin"))
 import added
@@ -38,6 +38,9 @@ check([e["title"] for e in got] == ["New", "Old"], "newest first")
 check(got[1]["date"] == "2026-09-20T10:00:00" and got[1]["how"] == "ledger", "first add's date and way in are kept")
 check(got[0]["_dest"] == "/m/FLAC/Art/New" and got[0]["mbid"] is None, "folder normalised, missing mbid is None")
 check(all(k.startswith("_") or "/" not in str(v) for e in got for k, v in e.items()), "the path is only under a _ key")
+check(all(re.fullmatch(r"[0-9a-f]{16}", e["id"]) for e in got) and got[0]["id"] != got[1]["id"],
+      "each arrival is given its own 16-hex id")
+ids = {e["title"]: e["id"] for e in got}
 
 n = added.add_many([dict(artist="B", title="One", how="queue", dest="/m/FLAC/B/One", date="2026-10-01T00:00:00"),
                     dict(artist="B", title="One", how="queue", dest="/m/FLAC/B/One", date="2026-10-01T00:00:00"),
@@ -52,9 +55,23 @@ check(raises(added.add, "", "X", "hand", "/m/FLAC/X", path=P), "an album with no
 check(open(P).read() == before, "a refused batch writes nothing, not even its good albums")
 check(not [f for f in os.listdir(T) if f.endswith(".tmp")], "no temp file left behind")
 
+check({e["title"]: e["id"] for e in added.load(P) if e["title"] in ids} == ids, "ids never change as albums are added")
+check(not added.remove("/m/FLAC/Art/New", path=P, id="0000000000000000") and len(added.load(P)) == 3,
+      "an Undo by id takes off that arrival only, never another in the same folder")
+check(added.remove("/m/FLAC/elsewhere", path=P, id=ids["Old"]) and [e["title"] for e in added.newest(P)] == ["New", "One"],
+      "remove by id finds the arrival wherever its folder is")
+added.add("Art", "Old", "ledger", "/m/FLAC/Art/Old (2001)", date="2026-09-20T10:00:00", mbid="mb-old", path=P)
+check(added.load(P)[-1]["id"] != ids["Old"], "the same album listed again after an Undo gets a new id")
 check(added.remove("/m/FLAC/Art/New/", path=P) and [e["title"] for e in added.newest(P)] == ["One", "Old"],
       "remove takes an album off by folder")
 check(not added.remove("/m/FLAC/Art/New", path=P), "removing an unlisted folder says so")
+
+# entries from before stored ids get the server's old hash written in at the next change
+old = {"artist": "Bjørk", "title": "T\tx", "date": "2026-09-20T10:00:00", "how": "hand", "mbid": None, "_dest": '/m/FLAC/Ünï "q"/A'}
+O = f"{T}/old.json"
+json.dump([old], open(O, "w"))
+added.add("Z", "Z", "hand", "/m/FLAC/Z", path=O)
+check(added.load(O)[0] == {**old, "id": "5a93f09d87769aa9"}, "an old entry keeps the id the page already used (same hash as server.js)")
 
 with open(P, "w") as f:
     f.write("{broken")

@@ -203,8 +203,9 @@ listed = [{"artist": "Art4", "title": "Lone", "date": "2026-11-01T00:00:00", "ho
            "_dest": f"{MUSIC}/FLAC/Art4/Lone"}]
 json.dump(listed, open(f"{STATE}/added.json", "w"))
 r, e = keep4_then_undo()
-check(not any(o["op"] == "added" for o in e["ops"]) and load(f"{STATE}/added.json") == listed,
-      "the earlier entry stays, unchanged")
+check(not any(o["op"] == "added" for o in e["ops"])
+      and [{k: v for k, v in x.items() if k != "id"} for x in load(f"{STATE}/added.json")] == listed,
+      "the earlier entry stays, unchanged but for its id written in")
 os.remove(f"{STATE}/added.json")
 
 print("keep MP3 on a damaged hold")
@@ -1295,7 +1296,7 @@ S.download(nobody["id"], "keep")
 entry = load(f"{STATE}/bin.json")["entries"][-1]
 got = load(f"{STATE}/added.json", [])
 check([(g["how"], g["_dest"]) for g in got] == [("keep", f"{MUSIC}/FLAC/space afrika/Quiet_ Storm")]
-      and {"op": "added", "dest": f"{MUSIC}/FLAC/space afrika/Quiet_ Storm"} in entry["ops"],
+      and {"op": "added", "dest": f"{MUSIC}/FLAC/space afrika/Quiet_ Storm", "id": got[0]["id"]} in entry["ops"],
       "Keep as is puts the album on the Recently added list, and the bin entry can take it off")
 check(entry["decision"] == "keep_download" and not os.path.exists(f"{DL}/Nobody")
       and os.path.isfile(f"{MUSIC}/FLAC/space afrika/Quiet_ Storm/01.flac"), "Keep as is moves the folder into the FLAC library")

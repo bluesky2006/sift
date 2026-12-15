@@ -1465,15 +1465,15 @@ class Entry:
         self.d["ops"].append(op)
         self.journal()
         try:
-            new = added.add(artist, title, how, dest, mbid=mbid, path=ADDED)
+            new = op["id"] = added.add(artist, title, how, dest, mbid=mbid, path=ADDED)
         except Exception as e:
-            new = False
+            new = None
             log(f"WARNING: {artist} — {title} not put on the Recently added list ({e})")
         if not new:                               # already listed: Undo must leave it there
             self.d["ops"].remove(op)
-            self.journal()
         else:
             ARRIVED.append(dest)
+        self.journal()                            # with its id, so Undo takes off this arrival only
 
     def ledger(self, which, key, value):
         """Set (or with value None, delete) one ledger entry, remembering the first
@@ -1555,7 +1555,7 @@ def undo_ops(ops, failed=None, progress=None):
                 elif os.path.isfile(o["file"]):
                     log(f"left in place, changed since Sift wrote it: {o['file']}")
             elif o["op"] == "added":
-                added.remove(o["dest"], path=ADDED)
+                added.remove(o["dest"], path=ADDED, id=o.get("id"))
             elif o["op"] == "ledger":
                 data = load_record(CONF[o["file"]], {})
                 if o["before"] is None:

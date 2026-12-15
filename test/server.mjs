@@ -475,6 +475,13 @@ try {
   check(reused.id !== freed.id && (await req(freed.cover)).status === 404
     && (await req(`/api/added/play/${freed.id}`, { method: 'POST', body: { zone: 'z' }, csrf })).status === 404,
     "an album that reuses a folder freed by Undo gets a new id; the old one finds nothing");
+  // an id stored by bin/added.py is the album's for good, even if its name or date is corrected
+  const kept = { id: '0123456789abcdef', artist: 'Stored', title: 'Id', date: '2026-12-14T09:00:00', how: 'keep', mbid: null, _dest: '/secret/FLAC/Stored/Id' };
+  fs.writeFileSync(path.join(STATE, 'added.json'), JSON.stringify([{ ...kept, title: 'Id (fixed)', date: '2026-12-14T10:00:00' }]));
+  const sid = (await (await req('/api/added')).json()).items;
+  check(sid.length === 1 && sid[0].id === kept.id && sid[0].cover === `/api/added/cover/${kept.id}`
+    && (await req(`/api/added/play/${kept.id}`, { method: 'POST', body: { zone: 'z' }, csrf })).status === 200,
+    'a stored id is used as it is, and still finds the album after its title and date change');
   fs.writeFileSync(path.join(STATE, 'added.json'), '[{"artist": "half');
   check((await req('/api/added')).status === 500, 'a damaged added.json is an error, not an empty list');
   fs.rmSync(path.join(STATE, 'added.json'));
