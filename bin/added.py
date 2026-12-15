@@ -1,7 +1,8 @@
 """added.json: the permanent list of albums Simon added himself, for the Recently added page.
 
 Kept apart from flac-migrated.json (the migration's ledger, which soularr_dupes reads) and
-from bin.json (whose records go when the bin is emptied). Nothing here is ever pruned.
+from bin.json (whose records go when the bin is emptied). Nothing here is pruned except a hand
+entry whose folder holds no FLAC (drop_flacless).
 
 Each entry: id (16 hex characters, given once when it arrives and never changed), artist,
 title, date (ISO, when it arrived), how (one of HOW), mbid (or None), and _dest, the album's
@@ -209,6 +210,17 @@ def from_folders(folders, ledger, since=None):
     return [dict(artist=a, title=re.sub(r"\s*\(\d{4}\)$", "", d) or d, how="hand", dest=p,
                  date=datetime.fromtimestamp(when[p]).isoformat(timespec="seconds"))
             for a, d, p in rest if when.get(p, 0) >= cut]
+
+
+def drop_flacless(path=ADDED):
+    """Take off hand-copied entries whose folder is there but holds no FLAC: listed before the
+    catch-up checked for one (#88), or emptied since. A folder that is gone is left listed, so an
+    unmounted library can't empty the list. Returns how many went."""
+    with _locked(path) as entries:
+        kept = [x for x in entries if not (x["how"] == "hand" and os.path.isdir(x["_dest"]) and not has_flac(x["_dest"]))]
+        if len(kept) < len(entries):
+            _save(path, kept)
+    return len(entries) - len(kept)
 
 
 def catch_up(folders, ledger, bin_entries, path=ADDED, since=None):

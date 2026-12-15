@@ -141,6 +141,17 @@ check([len(e["ops"]) for e in others] == [2, 1, 1], "one with an added step, ano
 check(added.link_undo([old_keep], path=C) == 0, "linking again adds nothing")
 check(added.remove(f"{LIB}/Kept/As Is", path=C, id=old_keep["ops"][-1]["id"]) and f"{LIB}/Kept/As Is" not in {e["_dest"] for e in added.load(C)},
       "its Undo step takes the album off the list")
+# hand entries listed before the FLAC check (#88), or whose FLACs left since, come off
+added.add("Art", "Only", "hand", f"{LIB}/Art/Only", path=C)
+added.add("Empty", "Folder", "hand", f"{LIB}/Empty/Folder", path=C)
+added.add("Gone", "Hand", "hand", f"{LIB}/Gone/Hand", path=C)
+added.add("Empty", "Folder", "keep", f"{LIB}/Empty/Kept", path=C)
+os.makedirs(f"{LIB}/Empty/Kept")
+before = {e["_dest"] for e in added.load(C)}
+check(added.drop_flacless(path=C) == 2, "two FLAC-less hand folders taken off")
+after = {e["_dest"] for e in added.load(C)}
+check(before - after == {f"{LIB}/Art/Only", f"{LIB}/Empty/Folder"}, "only those; a gone hand folder, a keep entry and FLAC folders stay")
+check(added.drop_flacless(path=C) == 0, "running it again takes off nothing")
 check(added.from_folders(folders, ledger, since="2999-01-01") == [], "a folder made before the cut-off is the old library: left out")
 
 print("all passed" if not failures else f"{failures} FAILED")

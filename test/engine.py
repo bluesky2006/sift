@@ -753,6 +753,7 @@ b = json.loads(bin_before or '{"entries": []}')
 b["entries"].append({"decision": "keep_download", "at": "2026-11-04T10:00:00", "label": "Fake — Copy", "id": "old-keep",
                      "ops": [{"op": "move", "from": f"{T}/dl/Copy", "to": f"{MUSIC}/FLAC/Fake/Copy"}]})
 json.dump(b, open(S.BIN, "w"))
+S.added.add("Stray", "Empty", "hand", f"{MUSIC}/FLAC/Stray/Empty", path=S.ADDED)   # listed before the FLAC check
 S.health(5)
 step = next(e for e in load(S.BIN)["entries"] if e.get("id") == "old-keep")["ops"][-1]
 check(step["op"] == "added" and step["id"] == next(e["id"] for e in json.load(open(S.ADDED)) if e["_dest"] == f"{MUSIC}/FLAC/Fake/Copy"),
@@ -761,7 +762,7 @@ open(S.BIN, "w").write(bin_before) if bin_before is not None else os.remove(S.BI
 hr = load(S.HEALTH)["albums"]
 check(any(e["_dest"] == f"{MUSIC}/FLAC/Well/Fine" and e["how"] == "hand" for e in json.load(open(S.ADDED))),
       "the nightly check puts a folder copied in outside Sift on Recently added")
-check(all(e["_dest"] != f"{MUSIC}/FLAC/Stray/Empty" for e in json.load(open(S.ADDED))), "but not a folder with no FLAC in it")
+check(all(e["_dest"] != f"{MUSIC}/FLAC/Stray/Empty" for e in json.load(open(S.ADDED))), "and takes off a folder with no FLAC in it, listed before")
 os.remove(S.ADDED); S.ARRIVED.clear()
 S.added.SINCE = "2999-01-01"                  # the later health runs list no test folders
 check(hr[f"{MUSIC}/FLAC/Fake/Copy"]["low"] == 2 and hr[f"{MUSIC}/FLAC/Well/Fine"]["low"] == 0, "the nightly check measures every album folder")

@@ -79,7 +79,9 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   ledger's new albums again, Keep as is records still in `bin.json` (made before Keep as is
   listed itself; each such record gets an `added` step with the entry's id, so its Undo takes it
   off the list too), and folders in `/mnt/roon-music/FLAC` copied in by hand (`hand`: in no ledger
-  entry, holding a `.flac` (disc subfolders count; empty folders stay off), made on or after `SINCE`, 16 Sep 2026, so the older library stays off). A hand-copied
+  entry, holding a `.flac` (disc subfolders count; empty folders stay off), made on or after `SINCE`, 16 Sep 2026, so the older library stays off), then takes off
+  any `hand` entry whose folder is there but holds no `.flac` (`drop_flacless`: listed before that
+  check, or emptied since; a folder that is gone stays listed). A hand-copied
   album is named by its folders (less a trailing `(YYYY)`) and dated by when its folder was
   made (`stat %W`), not its mtime, which artwork writes bump.
   The server reads it for `GET /api/added` (newest first: id, artist, title, date, how, mbid and

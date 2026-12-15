@@ -996,9 +996,12 @@ def health(minutes):
                                  b["entries"], path=ADDED)
             if added.link_undo(b["entries"], path=ADDED):     # older Keep as is: Undo takes it off the list too
                 save_record(BIN, b)
+            gone = added.drop_flacless(path=ADDED)
         if new:
             ARRIVED.append(new)
             log(f"health: {new} albums that came in outside Sift put on Recently added")
+        if gone:
+            log(f"health: {gone} hand-copied folders with no FLAC taken off Recently added")
     except Exception as e:                        # the health check still runs
         log(f"WARNING: arrivals outside Sift not caught up ({e})")
     stop = time.time() + minutes * 60
