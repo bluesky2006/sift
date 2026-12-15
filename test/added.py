@@ -111,8 +111,10 @@ check(added.backfill(L, B) == (0, 2) and len(added.load(B)) == 2, "running it ag
 LIB, C = f"{T}/lib", f"{T}/catch.json"
 ledger = {"1": dict(artist="Up", title="Grade", dest=f"{LIB}/Up/Grade (1999)", done="2026-09-16T14:07:33", mp3_dirs=["/m/MP3/x"]),
           "2": dict(artist="Neu", title="Album", dest=f"{LIB}/Neu/Album (2024)", done="2026-10-15T03:11:14", mp3_dirs=[])}
-for d in ("Up/Grade (1999)", "Neu/Album (2024)", "Hand/Copied (2023)", "Kept/As Is", "Its Name/(2020)"):
+for d in ("Up/Grade (1999)", "Neu/Album (2024)", "Hand/Copied (2023)", "Kept/As Is", "Its Name/(2020)/CD1", "Empty/Folder", "Art/Only"):
     os.makedirs(f"{LIB}/{d}")
+for f in ("Hand/Copied (2023)/01.flac", "Kept/As Is/01.FLAC", "Its Name/(2020)/CD1/01.flac", "Art/Only/cover.jpg", "Art/Only/._01.flac"):
+    open(f"{LIB}/{f}", "w").close()
 folders = [(a, d, f"{LIB}/{a}/{d}") for a in sorted(os.listdir(LIB)) for d in os.listdir(f"{LIB}/{a}")]
 keep = lambda label, to: {"decision": "keep_download", "at": "2026-11-05T10:00:00", "label": label,
                           "ops": [{"op": "move", "from": "/dl/x", "to": to}, {"op": "added", "dest": to}]}
@@ -127,7 +129,8 @@ check(f"{LIB}/Gone/Since" not in got, "a Keep as is whose folder has left the li
 h = got[f"{LIB}/Hand/Copied (2023)"]
 check((h["how"], h["artist"], h["title"], h["date"][:10]) == ("hand", "Hand", "Copied", added.datetime.now().date().isoformat()),
       "a hand-copied folder is named by its folders, less the year, and dated when it was made")
-check(got[f"{LIB}/Its Name/(2020)"]["title"] == "(2020)", "a folder named only by its year keeps that name")
+check(got[f"{LIB}/Its Name/(2020)"]["title"] == "(2020)", "a folder named only by its year keeps that name, its FLAC in a disc folder")
+check(f"{LIB}/Empty/Folder" not in got and f"{LIB}/Art/Only" not in got, "an empty folder and one with no FLAC (art, a ._ file) are left out")
 check(added.catch_up(folders, ledger, bin_entries, path=C) == 0, "running it again adds nothing")
 old_keep = {"decision": "keep_download", "at": "2026-11-04T10:00:00", "label": "Kept — As Is",
             "ops": [{"op": "move", "from": "/dl/y", "to": f"{LIB}/Kept/As Is"}]}

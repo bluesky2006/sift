@@ -193,11 +193,18 @@ def born(paths):
     return out
 
 
+def has_flac(path):
+    """A .flac anywhere under path (disc subfolders too), not counting macOS ._ files."""
+    return any(f.lower().endswith(".flac") and not f.startswith("._") for _, _, fs in os.walk(path) for f in fs)
+
+
 def from_folders(folders, ledger, since=None):
     """Album folders (artist, folder name, path) copied into the library outside Sift: not a
-    ledger entry and made on or after since. Named by the folders, less a trailing (YYYY)."""
+    ledger entry, holding a FLAC and made on or after since. Named by the folders, less a
+    trailing (YYYY). Empty or FLAC-less folders stay off until a FLAC arrives in them."""
     moved = {os.path.normpath(r["dest"]) for r in ledger.values() if r.get("dest")}
-    rest = [(a, d, os.path.normpath(p)) for a, d, p in folders if os.path.normpath(p) not in moved]
+    rest = [(a, d, os.path.normpath(p)) for a, d, p in folders
+            if os.path.normpath(p) not in moved and has_flac(p)]
     when, cut = born([p for *_, p in rest]), datetime.fromisoformat(since or SINCE).timestamp()
     return [dict(artist=a, title=re.sub(r"\s*\(\d{4}\)$", "", d) or d, how="hand", dest=p,
                  date=datetime.fromtimestamp(when[p]).isoformat(timespec="seconds"))

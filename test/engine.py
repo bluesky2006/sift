@@ -761,6 +761,7 @@ open(S.BIN, "w").write(bin_before) if bin_before is not None else os.remove(S.BI
 hr = load(S.HEALTH)["albums"]
 check(any(e["_dest"] == f"{MUSIC}/FLAC/Well/Fine" and e["how"] == "hand" for e in json.load(open(S.ADDED))),
       "the nightly check puts a folder copied in outside Sift on Recently added")
+check(all(e["_dest"] != f"{MUSIC}/FLAC/Stray/Empty" for e in json.load(open(S.ADDED))), "but not a folder with no FLAC in it")
 os.remove(S.ADDED); S.ARRIVED.clear()
 S.added.SINCE = "2999-01-01"                  # the later health runs list no test folders
 check(hr[f"{MUSIC}/FLAC/Fake/Copy"]["low"] == 2 and hr[f"{MUSIC}/FLAC/Well/Fine"]["low"] == 0, "the nightly check measures every album folder")
