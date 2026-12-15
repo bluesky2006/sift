@@ -80,7 +80,7 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   changed, so it stays the same when an Undo takes another album off the list or a name is corrected, and an album
   that later reuses a folder freed by Undo gets a new one. The bin entry's `added` step keeps the id, so Undo takes off
   that arrival only. Entries from before stored ids get the old hash of folder, date, artist and title written in
-  at the next change to the file, so links already on a page keep working) and `GET /api/added/cover/ID`, which serves the Cover Art Archive's
+  when the server starts (`python3 bin/added.py ids`, run only if some entry has none), so links already on a page keep working) and `GET /api/added/cover/ID`, which serves the Cover Art Archive's
   cover by MusicBrainz id (kept in `covers/s-<mbid>.jpg`, 250 px), else a picture in the album's folder
   if it lies inside the music roots, shrunk by ffmpeg to 250 px (two at a time, the name read as it is, never as a %d sequence) and kept in `covers/f-<hash>.jpg`
   (named after the file, size and time; revalidated by the original's ETag), else a blank one.

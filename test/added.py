@@ -72,6 +72,11 @@ O = f"{T}/old.json"
 json.dump([old], open(O, "w"))
 added.add("Z", "Z", "hand", "/m/FLAC/Z", path=O)
 check(added.load(O)[0] == {**old, "id": "5a93f09d87769aa9"}, "an old entry keeps the id the page already used (same hash as server.js)")
+json.dump([old, {**old, "_dest": "/m/FLAC/B", "id": "keepme"}], open(O, "w"))
+check(added.write_ids(O) == 1 and [e["id"] for e in added.load(O)] == ["5a93f09d87769aa9", "keepme"],
+      "write_ids (run at server start) writes the old hash into entries without an id and leaves the rest")
+check(added.write_ids(O) == 0 and added.write_ids(f"{T}/none.json") == 0 and not os.path.exists(f"{T}/none.json"),
+      "write_ids again, or with no added.json, writes nothing")
 
 with open(P, "w") as f:
     f.write("{broken")

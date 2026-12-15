@@ -58,6 +58,18 @@ def _locked(path):
         yield entries
 
 
+def write_ids(path=ADDED):
+    """Write in the ids of entries from before stored ids, once, when the server starts after the
+    change is deployed, so they no longer hang on the server's fallback hash. Returns how many."""
+    if not os.path.exists(path):
+        return 0
+    n = sum("id" not in x for x in load(path))
+    if n:
+        with _locked(path):
+            pass
+    return n
+
+
 def _save(path, entries):
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "w") as f:
@@ -137,12 +149,18 @@ def backfill(ledger_path, path=ADDED, dry=False):
 
 if __name__ == "__main__":
     import argparse
-    p = argparse.ArgumentParser(description="Backfill added.json from flac-migrated.json (new albums only, not upgrades).")
-    p.add_argument("cmd", choices=["backfill"])
+    p = argparse.ArgumentParser(description="backfill: add flac-migrated.json's new albums (not upgrades) to added.json. "
+                                "ids: write in the ids of entries from before stored ids (the server runs it at start).")
+    p.add_argument("cmd", choices=["backfill", "ids"])
     p.add_argument("--dry-run", action="store_true", help="count what would be added, write nothing")
     p.add_argument("--ledger", help="flac-migrated.json (default: flac_migrate.MIGRATED)")
     p.add_argument("--to", default=ADDED, help="added.json to write")
     a = p.parse_args()
+    if a.cmd == "ids":
+        n = write_ids(a.to)
+        if n:
+            print(f"wrote in ids for {n} older entries in {a.to}")
+        raise SystemExit
     if not a.ledger:
         import flac_migrate
         a.ledger = flac_migrate.MIGRATED
