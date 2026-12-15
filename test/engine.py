@@ -750,6 +750,10 @@ for x in ("Art", "Art3", "Busy", "Stuck", "Tools", "Dupe Band", "Solo"):
 os.makedirs(f"{MUSIC}/FLAC/Stray/Empty", exist_ok=True); open(f"{MUSIC}/FLAC/Stray/Empty/._.DS_Store", "w").write("x")
 S.health(5)
 hr = load(S.HEALTH)["albums"]
+check(any(e["_dest"] == f"{MUSIC}/FLAC/Well/Fine" and e["how"] == "hand" for e in json.load(open(S.ADDED))),
+      "the nightly check puts a folder copied in outside Sift on Recently added")
+os.remove(S.ADDED); S.ARRIVED.clear()
+S.added.SINCE = "2999-01-01"                  # the later health runs list no test folders
 check(hr[f"{MUSIC}/FLAC/Fake/Copy"]["low"] == 2 and hr[f"{MUSIC}/FLAC/Well/Fine"]["low"] == 0, "the nightly check measures every album folder")
 check(hr.get(f"{MUSIC}/FLAC/Stray/Empty", {}).get("tracks") == 0 and S.health_items(set()) and
       all(i["title"] != "Empty" for i in S.health_items(set())), "a folder with no audio is recorded, not retried every night, and never flagged")

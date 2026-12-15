@@ -75,6 +75,12 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   import, Add an album or Soularr) and on Keep as is; the bin entry's `added` step takes it
   off again on Undo. `python3 bin/added.py backfill [--dry-run]` adds the ledger's new albums
   (entries with no `mp3_dirs`), dated by when each moved in; running it again adds nothing.
+  Each night's health run first catches up what Sift didn't see arrive (`catch_up`): the
+  ledger's new albums again, Keep as is records still in `bin.json` (made before Keep as is
+  listed itself), and folders in `/mnt/roon-music/FLAC` copied in by hand (`hand`: in no ledger
+  entry, made on or after `SINCE`, 16 Sep 2026, so the older library stays off). A hand-copied
+  album is named by its folders (less a trailing `(YYYY)`) and dated by when its folder was
+  made (`stat %W`), not its mtime, which artwork writes bump.
   The server reads it for `GET /api/added` (newest first: id, artist, title, date, how, mbid and
   a cover URL; never `_dest`; the id is 16 random hex characters stored in the entry when it arrives and never
   changed, so it stays the same when an Undo takes another album off the list or a name is corrected, and an album
@@ -129,7 +135,8 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   albums here fared. **Block** adds them to Soularr's `ignored_users` (Undo removes them).
 - Cron runs `sift.py health 150` at 01:10 under `nice`/`ionice`: 150 minutes a night of
   `flac -t` and spectrum checks over the FLAC library, never-checked folders first, results in
-  `health.json`. **Looks fine** dismisses an album until its files change.
+  `health.json`. **Looks fine** dismisses an album until its files change. Before that it puts
+  albums that came in outside Sift on Recently added (see `bin/added.py`).
 
 ## In the app
 
@@ -163,7 +170,7 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
   (Undo from the bin), and the page goes back to Recently added, where the row shows the cover.
   Any `sift.py` run that puts an album on the list (Keep, Add, Import) lists Missing artwork
   again as it ends, so a new album with no picture links straight away; one copied in by hand
-  has a plain mark until the next Check.
+  is listed by the nightly health run, which does the same.
 - An album's header says when each side's files arrived (their newest mtime, which Lidarr's
   import and rsync keep), Release details give the time too, and Newest first shows it on
   each row.

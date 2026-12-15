@@ -107,5 +107,29 @@ check([(e["title"], e["date"], e["how"]) for e in got] == [("Other", "2026-11-02
 check(all(e["artist"] != "Up" for e in got), "an upgrade (mp3_dirs set) is left out")
 check(added.backfill(L, B) == (0, 2) and len(added.load(B)) == 2, "running it again adds nothing")
 
+# the nightly catch-up: ledger, Keep as is records in bin.json, hand-copied folders
+LIB, C = f"{T}/lib", f"{T}/catch.json"
+ledger = {"1": dict(artist="Up", title="Grade", dest=f"{LIB}/Up/Grade (1999)", done="2026-09-16T14:07:33", mp3_dirs=["/m/MP3/x"]),
+          "2": dict(artist="Neu", title="Album", dest=f"{LIB}/Neu/Album (2024)", done="2026-10-15T03:11:14", mp3_dirs=[])}
+for d in ("Up/Grade (1999)", "Neu/Album (2024)", "Hand/Copied (2023)", "Kept/As Is", "Its Name/(2020)"):
+    os.makedirs(f"{LIB}/{d}")
+folders = [(a, d, f"{LIB}/{a}/{d}") for a in sorted(os.listdir(LIB)) for d in os.listdir(f"{LIB}/{a}")]
+keep = lambda label, to: {"decision": "keep_download", "at": "2026-11-05T10:00:00", "label": label,
+                          "ops": [{"op": "move", "from": "/dl/x", "to": to}, {"op": "added", "dest": to}]}
+bin_entries = [keep("Kept — As Is", f"{LIB}/Kept/As Is"), keep("Gone — Since", f"{LIB}/Gone/Since"),
+               {"decision": "keep_flac", "at": "2026-11-06T10:00:00", "label": "Not — Keep", "ops": [{"op": "move", "from": "/a", "to": f"{LIB}/Hand/Copied (2023)"}]}]
+check(added.catch_up(folders, ledger, bin_entries, path=C) == 4, "catch-up adds the ledger's new album, the Keep as is and two hand-copied folders")
+got = {e["_dest"]: e for e in added.load(C)}
+check(got[f"{LIB}/Neu/Album (2024)"]["how"] == "ledger" and f"{LIB}/Up/Grade (1999)" not in got, "a ledger upgrade is left out, its new album listed as ledger")
+check((got[f"{LIB}/Kept/As Is"]["how"], got[f"{LIB}/Kept/As Is"]["date"], got[f"{LIB}/Kept/As Is"]["artist"]) == ("keep", "2026-11-05T10:00:00", "Kept"),
+      "Keep as is is listed as keep, not hand, dated when it was kept")
+check(f"{LIB}/Gone/Since" not in got, "a Keep as is whose folder has left the library is skipped")
+h = got[f"{LIB}/Hand/Copied (2023)"]
+check((h["how"], h["artist"], h["title"], h["date"][:10]) == ("hand", "Hand", "Copied", added.datetime.now().date().isoformat()),
+      "a hand-copied folder is named by its folders, less the year, and dated when it was made")
+check(got[f"{LIB}/Its Name/(2020)"]["title"] == "(2020)", "a folder named only by its year keeps that name")
+check(added.catch_up(folders, ledger, bin_entries, path=C) == 0, "running it again adds nothing")
+check(added.from_folders(folders, ledger, since="2999-01-01") == [], "a folder made before the cut-off is the old library: left out")
+
 print("all passed" if not failures else f"{failures} FAILED")
 sys.exit(1 if failures else 0)

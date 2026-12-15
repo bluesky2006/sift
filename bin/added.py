@@ -8,7 +8,7 @@ title, date (ISO, when it arrived), how (one of HOW), mbid (or None), and _dest,
 folder in the library. Keys starting with "_" never leave the server.
 An album is listed once: a second add with the same folder or MusicBrainz id is ignored.
 """
-import fcntl, hashlib, json, os, secrets
+import fcntl, hashlib, json, os, re, secrets, subprocess
 from contextlib import contextmanager
 from datetime import datetime
 
@@ -17,6 +17,8 @@ ADDED = os.path.join(STATE, "added.json")
 # add: Add an album · import: Downloads → Import · keep: Keep as is · queue: kept from the
 # review queue with no MP3 before · hand: copied in outside Sift · ledger: backfilled
 HOW = {"add", "import", "keep", "queue", "hand", "ledger"}
+# folders made before this are the library from before Sift, not arrivals (Simon, 13 Dec)
+SINCE = "2026-09-16"
 
 
 def load(path=ADDED):
@@ -145,6 +147,51 @@ def backfill(ledger_path, path=ADDED, dry=False):
         if not _known(seen, e):
             seen.append(e)
     return len(seen) - len(load(path)), len(albums)
+
+
+def from_bin(entries):
+    """Keep as is decisions still in bin.json, dated when made: those from before Keep as is
+    recorded its arrival here. One whose folder has since left the library is skipped."""
+    out = []
+    for e in entries:
+        if e.get("decision") != "keep_download":
+            continue
+        to = next((o["to"] for o in e.get("ops", []) if o["op"] == "move"), None)
+        artist, _, title = e.get("label", "").partition(" — ")
+        if to and os.path.isdir(to) and title:
+            out.append(dict(artist=artist, title=title, how="keep", dest=to, date=e["at"]))
+    return out
+
+
+def born(paths):
+    """path -> when the folder was made (ext4 keeps it; Python 3.12's os.stat can't read it),
+    else when it last changed. Not mtime first: Sift's artwork writes bump it."""
+    if not paths:
+        return {}
+    r = subprocess.run(["stat", "--printf", "%W %n\\0", "--", *paths], capture_output=True, text=True)
+    out = {}
+    for line in filter(None, r.stdout.split("\0")):
+        t, _, p = line.partition(" ")
+        out[p] = int(t) or os.stat(p).st_mtime     # 0: the filesystem doesn't know
+    return out
+
+
+def from_folders(folders, ledger, since=None):
+    """Album folders (artist, folder name, path) copied into the library outside Sift: not a
+    ledger entry and made on or after since. Named by the folders, less a trailing (YYYY)."""
+    moved = {os.path.normpath(r["dest"]) for r in ledger.values() if r.get("dest")}
+    rest = [(a, d, os.path.normpath(p)) for a, d, p in folders if os.path.normpath(p) not in moved]
+    when, cut = born([p for *_, p in rest]), datetime.fromisoformat(since or SINCE).timestamp()
+    return [dict(artist=a, title=re.sub(r"\s*\(\d{4}\)$", "", d) or d, how="hand", dest=p,
+                 date=datetime.fromtimestamp(when[p]).isoformat(timespec="seconds"))
+            for a, d, p in rest if when.get(p, 0) >= cut]
+
+
+def catch_up(folders, ledger, bin_entries, path=ADDED, since=None):
+    """The nightly catch-up of arrivals Sift didn't record as they happened: the ledger's new
+    albums, Keep as is records in bin.json, then hand-copied folders. Returns how many were new.
+    Keep as is goes before the folders, so its own folder is listed as keep, not hand."""
+    return add_many([*from_ledger(ledger), *from_bin(bin_entries), *from_folders(folders, ledger, since)], path)
 
 
 if __name__ == "__main__":

@@ -989,6 +989,15 @@ def health(minutes):
     except BlockingIOError:
         print("a health check is already running", flush=True)
         return
+    try:                                          # arrivals Sift didn't see: bin/added.py catch_up
+        with Lock():
+            new = added.catch_up(album_folders(CONF["flac_dest"]), load_record(CONF["migrated"], {}),
+                                 load_record(BIN, {}).get("entries", []), path=ADDED)
+        if new:
+            ARRIVED.append(new)
+            log(f"health: {new} albums that came in outside Sift put on Recently added")
+    except Exception as e:                        # the health check still runs
+        log(f"WARNING: arrivals outside Sift not caught up ({e})")
     stop = time.time() + minutes * 60
     albums = fm.load_json(HEALTH, {}).get("albums", {})
     folders = [path for _, _, path in album_folders(CONF["flac_dest"])]
