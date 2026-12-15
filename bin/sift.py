@@ -991,8 +991,11 @@ def health(minutes):
         return
     try:                                          # arrivals Sift didn't see: bin/added.py catch_up
         with Lock():
+            b = load_record(BIN, {"entries": []})
             new = added.catch_up(album_folders(CONF["flac_dest"]), load_record(CONF["migrated"], {}),
-                                 load_record(BIN, {}).get("entries", []), path=ADDED)
+                                 b["entries"], path=ADDED)
+            if added.link_undo(b["entries"], path=ADDED):     # older Keep as is: Undo takes it off the list too
+                save_record(BIN, b)
         if new:
             ARRIVED.append(new)
             log(f"health: {new} albums that came in outside Sift put on Recently added")

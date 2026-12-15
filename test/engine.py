@@ -748,7 +748,16 @@ for n in (1, 2):
 for x in ("Art", "Art3", "Busy", "Stuck", "Tools", "Dupe Band", "Solo"):
     shutil.rmtree(f"{MUSIC}/FLAC/{x}", ignore_errors=True)
 os.makedirs(f"{MUSIC}/FLAC/Stray/Empty", exist_ok=True); open(f"{MUSIC}/FLAC/Stray/Empty/._.DS_Store", "w").write("x")
+bin_before = open(S.BIN).read() if os.path.exists(S.BIN) else None
+b = json.loads(bin_before or '{"entries": []}')
+b["entries"].append({"decision": "keep_download", "at": "2026-11-04T10:00:00", "label": "Fake — Copy", "id": "old-keep",
+                     "ops": [{"op": "move", "from": f"{T}/dl/Copy", "to": f"{MUSIC}/FLAC/Fake/Copy"}]})
+json.dump(b, open(S.BIN, "w"))
 S.health(5)
+step = next(e for e in load(S.BIN)["entries"] if e.get("id") == "old-keep")["ops"][-1]
+check(step["op"] == "added" and step["id"] == next(e["id"] for e in json.load(open(S.ADDED)) if e["_dest"] == f"{MUSIC}/FLAC/Fake/Copy"),
+      "an older Keep as is caught up by the nightly check gets an Undo step for its Recently added entry")
+open(S.BIN, "w").write(bin_before) if bin_before is not None else os.remove(S.BIN)
 hr = load(S.HEALTH)["albums"]
 check(any(e["_dest"] == f"{MUSIC}/FLAC/Well/Fine" and e["how"] == "hand" for e in json.load(open(S.ADDED))),
       "the nightly check puts a folder copied in outside Sift on Recently added")

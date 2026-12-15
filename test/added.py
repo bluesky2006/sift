@@ -129,6 +129,15 @@ check((h["how"], h["artist"], h["title"], h["date"][:10]) == ("hand", "Hand", "C
       "a hand-copied folder is named by its folders, less the year, and dated when it was made")
 check(got[f"{LIB}/Its Name/(2020)"]["title"] == "(2020)", "a folder named only by its year keeps that name")
 check(added.catch_up(folders, ledger, bin_entries, path=C) == 0, "running it again adds nothing")
+old_keep = {"decision": "keep_download", "at": "2026-11-04T10:00:00", "label": "Kept — As Is",
+            "ops": [{"op": "move", "from": "/dl/y", "to": f"{LIB}/Kept/As Is"}]}
+others = [keep("Hand — Copied", f"{LIB}/Hand/Copied (2023)"), bin_entries[2], {**old_keep, "label": "Gone — Since", "ops": [{"op": "move", "from": "/dl/z", "to": f"{LIB}/Gone/Since"}]}]
+check(added.link_undo([old_keep, *others], path=C) == 1 and old_keep["ops"][-1] == {"op": "added", "dest": f"{LIB}/Kept/As Is", "id": got[f"{LIB}/Kept/As Is"]["id"]},
+      "an older Keep as is gets an added step with its entry's id")
+check([len(e["ops"]) for e in others] == [2, 1, 1], "one with an added step, another decision or an unlisted folder is left alone")
+check(added.link_undo([old_keep], path=C) == 0, "linking again adds nothing")
+check(added.remove(f"{LIB}/Kept/As Is", path=C, id=old_keep["ops"][-1]["id"]) and f"{LIB}/Kept/As Is" not in {e["_dest"] for e in added.load(C)},
+      "its Undo step takes the album off the list")
 check(added.from_folders(folders, ledger, since="2999-01-01") == [], "a folder made before the cut-off is the old library: left out")
 
 print("all passed" if not failures else f"{failures} FAILED")

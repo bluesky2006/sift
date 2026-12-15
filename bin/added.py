@@ -163,6 +163,23 @@ def from_bin(entries):
     return out
 
 
+def link_undo(bin_entries, path=ADDED):
+    """Give each Keep as is record with no added step (from before Keep as is listed itself)
+    one for its listed folder, so Undo takes it off Recently added too. Changes bin_entries
+    in place; returns how many it linked, so the caller knows to save bin.json."""
+    ids = {e["_dest"]: e["id"] for e in load(path) if e.get("id")}
+    n = 0
+    for e in bin_entries:
+        ops = e.get("ops", [])
+        if e.get("decision") != "keep_download" or any(o["op"] == "added" for o in ops):
+            continue
+        to = next((o["to"] for o in ops if o["op"] == "move"), None)
+        if to and os.path.normpath(to) in ids:
+            ops.append({"op": "added", "dest": to, "id": ids[os.path.normpath(to)]})
+            n += 1
+    return n
+
+
 def born(paths):
     """path -> when the folder was made (ext4 keeps it; Python 3.12's os.stat can't read it),
     else when it last changed. Not mtime first: Sift's artwork writes bump it."""
