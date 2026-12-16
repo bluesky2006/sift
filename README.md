@@ -69,7 +69,8 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
 - `bin/sift.py`: the engine. It builds the queue and carries out decisions. Classification is
   `bin/flac_migrate.py`'s `build_plan()`, the same code the migration used.
 - `bin/added.py`: `added.json`, the permanent list of albums Simon added himself (not FLAC
-  upgrades), for the Recently added page. Append-only apart from Undo, one entry per folder or
+  upgrades), for the Recently added page. Entries leave it only through Undo and the nightly
+  `drop_flacless` below; one entry per folder or
   MusicBrainz id, written atomically under its own lock. Separate from `flac-migrated.json`.
   `sift.py` adds to it on Keep FLAC for an album with no MP3 behind it (marked as a Downloads
   import, Add an album or Soularr) and on Keep as is; the bin entry's `added` step takes it
@@ -162,13 +163,14 @@ a folder Sleeve has claimed. The albums Sift asks Lidarr-FLAC to search for are 
 - **History**: every decision and what became of it, with totals.
 - **Recently added** (⋯ menu, `#/added`): the albums you brought in yourself (`added.json`, read
   through `GET /api/added`), newest first, a board per week (headed by its Monday), each row
-  with its cover (or a "No artwork" mark), how it came in and the day; a long title wraps to two
+  with its cover (or a "No artwork" mark, "Tap to fix" when it can be fixed), how it came in and the day; a long title wraps to two
   lines. FLAC upgrades of MP3s are never listed. Each row has **Play**, which plays the album in
   Roon in the zone picked at the top (**Play in**, as Sleeve's: zones awake now, the last choice
   kept on that phone). Playing shows as a toast; "Roon doesn't have this album.", or a zone that has gone to
   sleep, shows on the row. With no zone awake the picker says why, and Play looks again first.
   An album whose files have no picture (its folder is in Missing artwork, `artwork.json`) gets
-  that album's Missing artwork id as `art`, and its "No artwork" mark links to `#/art/<id>`, the
+  that album's Missing artwork id as `art`, and its cover space reads "Tap to fix" (its label
+  still says No artwork), linking to `#/art/<id>`, the
   same Edit artwork page as the Missing artwork tab: the picture is written by `sift.py art`
   (Undo from the bin), and the page goes back to Recently added, where the row shows the cover.
   Any `sift.py` run that puts an album on the list (Keep, Add, Import) lists Missing artwork
