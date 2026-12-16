@@ -131,9 +131,10 @@ def remove(dest, path=ADDED, id=None):
 
 
 def from_ledger(ledger):
-    """flac-migrated.json's new albums (no mp3_dirs: not an upgrade), dated when they moved in."""
+    """flac-migrated.json's new albums (no mp3_dirs: not an upgrade), dated when they moved in.
+    One with no done date was cut off before it finished, so it isn't an arrival yet."""
     return [dict(artist=r["artist"], title=r["title"], how="ledger", dest=r["dest"], date=r["done"], mbid=r.get("mbid"))
-            for r in ledger.values() if not r.get("mp3_dirs")]
+            for r in ledger.values() if not r.get("mp3_dirs") and r.get("done")]
 
 
 def backfill(ledger_path, path=ADDED, dry=False):
@@ -158,7 +159,8 @@ def from_bin(entries):
         if e.get("decision") != "keep_download":
             continue
         to = next((o["to"] for o in e.get("ops", []) if o["op"] == "move"), None)
-        artist, _, title = e.get("label", "").partition(" — ")
+        # an interrupted one's label carries sift.py recover()'s note: not part of the title
+        artist, _, title = e.get("label", "").removesuffix(" (interrupted: undo to put it back)").partition(" — ")
         if to and os.path.isdir(to) and title:
             out.append(dict(artist=artist, title=title, how="keep", dest=to, date=e["at"]))
     return out

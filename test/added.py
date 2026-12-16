@@ -110,7 +110,8 @@ check(added.backfill(L, B) == (0, 2) and len(added.load(B)) == 2, "running it ag
 # the nightly catch-up: ledger, Keep as is records in bin.json, hand-copied folders
 LIB, C = f"{T}/lib", f"{T}/catch.json"
 ledger = {"1": dict(artist="Up", title="Grade", dest=f"{LIB}/Up/Grade (1999)", done="2026-09-16T14:07:33", mp3_dirs=["/m/MP3/x"]),
-          "2": dict(artist="Neu", title="Album", dest=f"{LIB}/Neu/Album (2024)", done="2026-10-15T03:11:14", mp3_dirs=[])}
+          "2": dict(artist="Neu", title="Album", dest=f"{LIB}/Neu/Album (2024)", done="2026-10-15T03:11:14", mp3_dirs=[]),
+          "3": dict(artist="Cut", title="Off", dest=f"{LIB}/Cut/Off", mp3_dirs=[])}
 for d in ("Up/Grade (1999)", "Neu/Album (2024)", "Hand/Copied (2023)", "Kept/As Is", "Its Name/(2020)/CD1", "Empty/Folder", "Art/Only"):
     os.makedirs(f"{LIB}/{d}")
 for f in ("Hand/Copied (2023)/01.flac", "Kept/As Is/01.FLAC", "Its Name/(2020)/CD1/01.flac", "Art/Only/cover.jpg", "Art/Only/._01.flac"):
@@ -118,13 +119,15 @@ for f in ("Hand/Copied (2023)/01.flac", "Kept/As Is/01.FLAC", "Its Name/(2020)/C
 folders = [(a, d, f"{LIB}/{a}/{d}") for a in sorted(os.listdir(LIB)) for d in os.listdir(f"{LIB}/{a}")]
 keep = lambda label, to: {"decision": "keep_download", "at": "2026-11-05T10:00:00", "label": label,
                           "ops": [{"op": "move", "from": "/dl/x", "to": to}, {"op": "added", "dest": to}]}
-bin_entries = [keep("Kept — As Is", f"{LIB}/Kept/As Is"), keep("Gone — Since", f"{LIB}/Gone/Since"),
+bin_entries = [keep("Kept — As Is (interrupted: undo to put it back)", f"{LIB}/Kept/As Is"), keep("Gone — Since", f"{LIB}/Gone/Since"),
                {"decision": "keep_flac", "at": "2026-11-06T10:00:00", "label": "Not — Keep", "ops": [{"op": "move", "from": "/a", "to": f"{LIB}/Hand/Copied (2023)"}]}]
 check(added.catch_up(folders, ledger, bin_entries, path=C) == 4, "catch-up adds the ledger's new album, the Keep as is and two hand-copied folders")
 got = {e["_dest"]: e for e in added.load(C)}
 check(got[f"{LIB}/Neu/Album (2024)"]["how"] == "ledger" and f"{LIB}/Up/Grade (1999)" not in got, "a ledger upgrade is left out, its new album listed as ledger")
 check((got[f"{LIB}/Kept/As Is"]["how"], got[f"{LIB}/Kept/As Is"]["date"], got[f"{LIB}/Kept/As Is"]["artist"]) == ("keep", "2026-11-05T10:00:00", "Kept"),
       "Keep as is is listed as keep, not hand, dated when it was kept")
+check(got[f"{LIB}/Kept/As Is"]["title"] == "As Is", "an interrupted Keep as is is listed without the interrupted note")
+check(f"{LIB}/Cut/Off" not in got, "a ledger entry cut off before its done date is skipped, not a crash")
 check(f"{LIB}/Gone/Since" not in got, "a Keep as is whose folder has left the library is skipped")
 h = got[f"{LIB}/Hand/Copied (2023)"]
 check((h["how"], h["artist"], h["title"], h["date"][:10]) == ("hand", "Hand", "Copied", added.datetime.now().date().isoformat()),
