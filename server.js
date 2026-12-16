@@ -263,9 +263,10 @@ async function readState(name, fallback) {
 // Keys starting with _ hold paths; they never leave the server, at any depth.
 const BAD = 'Something went wrong in Sift. Reload and try again.';
 
-// a Recently added album's id: this arrival hashed (folder, date, name), stable however the list
-// changes, and no path; an album that takes over a folder freed by Undo gets a new id
-const addedId = (e) => crypto.createHash('sha1').update(JSON.stringify(['added', e._dest, e.date, e.artist, e.title])).digest('hex').slice(0, 16);
+// a Recently added album's id: stored in added.json when it arrives (bin/added.py), so it never
+// changes and no path is in it. Until added.py ids writes it in at server start, an older entry has none and
+// gets the hash of its arrival (folder, date, name) that added.py's legacy_id then writes in
+const addedId = (e) => e.id || crypto.createHash('sha1').update(JSON.stringify(['added', e._dest, e.date, e.artist, e.title])).digest('hex').slice(0, 16);
 const addedById = async (id) => (await readState('added.json', [])).find((e) => addedId(e) === id);
 const pub = (v) => Array.isArray(v) ? v.map(pub)
   : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k]) => !k.startsWith('_')).map(([k, x]) => [k, pub(x)]))
@@ -699,9 +700,9 @@ async function handle(req, res) {
     return caaCover(res, item._mbid);
   }
 
-  // Recently added (added.json): albums Simon brought in himself, newest first. id is a hash
-  // of the arrival (addedId), so it stays the album's own when an Undo takes another out of
-  // the list, and a stale page can never reach a different album, even one in the same folder.
+  // Recently added (added.json): albums Simon brought in himself, newest first. id is the
+  // arrival's own (addedId), so it stays the album's when an Undo takes another out of the
+  // list, and a stale page can never reach a different album, even one in the same folder.
   // art is the album's Missing artwork id when its files hold no picture, for the row's No artwork link
   if (p === '/api/added' && req.method === 'GET') {
     const missing = new Map((await readState('artwork.json', { items: [] })).items.map((i) => [i._dir, i.id]));
@@ -1128,6 +1129,12 @@ async function pruneSpectra() {
   }
 }
 pruneSpectra();
+// added.json entries from before stored ids get theirs written in once, here, not at the next change
+readState('added.json', []).then((list) => list.some((e) => !e.id) &&
+  execFile(PYTHON, [path.join(__dirname, 'bin', 'added.py'), 'ids'], { timeout: 30000 }, (err, out, errOut) => {
+    if (out) console.log(`[sift] ${out.trim()}`);
+    if (err) console.error('[sift] added.py ids failed:', (errOut || err.message).trim());
+  }), () => {});
 if (process.env.SIFT_NO_ROON !== '1') roon.start();
 setInterval(pruneSpectra, 86400000).unref();
 for (const host of HOSTS) {

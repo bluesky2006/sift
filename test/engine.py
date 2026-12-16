@@ -203,8 +203,9 @@ listed = [{"artist": "Art4", "title": "Lone", "date": "2026-11-01T00:00:00", "ho
            "_dest": f"{MUSIC}/FLAC/Art4/Lone"}]
 json.dump(listed, open(f"{STATE}/added.json", "w"))
 r, e = keep4_then_undo()
-check(not any(o["op"] == "added" for o in e["ops"]) and load(f"{STATE}/added.json") == listed,
-      "the earlier entry stays, unchanged")
+check(not any(o["op"] == "added" for o in e["ops"])
+      and [{k: v for k, v in x.items() if k != "id"} for x in load(f"{STATE}/added.json")] == listed,
+      "the earlier entry stays, unchanged but for its id written in")
 os.remove(f"{STATE}/added.json")
 
 print("keep MP3 on a damaged hold")
@@ -747,8 +748,23 @@ for n in (1, 2):
 for x in ("Art", "Art3", "Busy", "Stuck", "Tools", "Dupe Band", "Solo"):
     shutil.rmtree(f"{MUSIC}/FLAC/{x}", ignore_errors=True)
 os.makedirs(f"{MUSIC}/FLAC/Stray/Empty", exist_ok=True); open(f"{MUSIC}/FLAC/Stray/Empty/._.DS_Store", "w").write("x")
+bin_before = open(S.BIN).read() if os.path.exists(S.BIN) else None
+b = json.loads(bin_before or '{"entries": []}')
+b["entries"].append({"decision": "keep_download", "at": "2026-11-04T10:00:00", "label": "Fake — Copy", "id": "old-keep",
+                     "ops": [{"op": "move", "from": f"{T}/dl/Copy", "to": f"{MUSIC}/FLAC/Fake/Copy"}]})
+json.dump(b, open(S.BIN, "w"))
+S.added.add("Stray", "Empty", "hand", f"{MUSIC}/FLAC/Stray/Empty", path=S.ADDED)   # listed before the FLAC check
 S.health(5)
+step = next(e for e in load(S.BIN)["entries"] if e.get("id") == "old-keep")["ops"][-1]
+check(step["op"] == "added" and step["id"] == next(e["id"] for e in json.load(open(S.ADDED)) if e["_dest"] == f"{MUSIC}/FLAC/Fake/Copy"),
+      "an older Keep as is caught up by the nightly check gets an Undo step for its Recently added entry")
+open(S.BIN, "w").write(bin_before) if bin_before is not None else os.remove(S.BIN)
 hr = load(S.HEALTH)["albums"]
+check(any(e["_dest"] == f"{MUSIC}/FLAC/Well/Fine" and e["how"] == "hand" for e in json.load(open(S.ADDED))),
+      "the nightly check puts a folder copied in outside Sift on Recently added")
+check(all(e["_dest"] != f"{MUSIC}/FLAC/Stray/Empty" for e in json.load(open(S.ADDED))), "and takes off a folder with no FLAC in it, listed before")
+os.remove(S.ADDED); S.ARRIVED.clear()
+S.added.SINCE = "2999-01-01"                  # the later health runs list no test folders
 check(hr[f"{MUSIC}/FLAC/Fake/Copy"]["low"] == 2 and hr[f"{MUSIC}/FLAC/Well/Fine"]["low"] == 0, "the nightly check measures every album folder")
 check(hr.get(f"{MUSIC}/FLAC/Stray/Empty", {}).get("tracks") == 0 and S.health_items(set()) and
       all(i["title"] != "Empty" for i in S.health_items(set())), "a folder with no audio is recorded, not retried every night, and never flagged")
@@ -1295,7 +1311,7 @@ S.download(nobody["id"], "keep")
 entry = load(f"{STATE}/bin.json")["entries"][-1]
 got = load(f"{STATE}/added.json", [])
 check([(g["how"], g["_dest"]) for g in got] == [("keep", f"{MUSIC}/FLAC/space afrika/Quiet_ Storm")]
-      and {"op": "added", "dest": f"{MUSIC}/FLAC/space afrika/Quiet_ Storm"} in entry["ops"],
+      and {"op": "added", "dest": f"{MUSIC}/FLAC/space afrika/Quiet_ Storm", "id": got[0]["id"]} in entry["ops"],
       "Keep as is puts the album on the Recently added list, and the bin entry can take it off")
 check(entry["decision"] == "keep_download" and not os.path.exists(f"{DL}/Nobody")
       and os.path.isfile(f"{MUSIC}/FLAC/space afrika/Quiet_ Storm/01.flac"), "Keep as is moves the folder into the FLAC library")

@@ -989,6 +989,21 @@ def health(minutes):
     except BlockingIOError:
         print("a health check is already running", flush=True)
         return
+    try:                                          # arrivals Sift didn't see: bin/added.py catch_up
+        with Lock():
+            b = load_record(BIN, {"entries": []})
+            new = added.catch_up(album_folders(CONF["flac_dest"]), load_record(CONF["migrated"], {}),
+                                 b["entries"], path=ADDED)
+            if added.link_undo(b["entries"], path=ADDED):     # older Keep as is: Undo takes it off the list too
+                save_record(BIN, b)
+            gone = added.drop_flacless(path=ADDED)
+        if new:
+            ARRIVED.append(new)
+            log(f"health: {new} albums that came in outside Sift put on Recently added")
+        if gone:
+            log(f"health: {gone} hand-copied folders with no FLAC taken off Recently added")
+    except Exception as e:                        # the health check still runs
+        log(f"WARNING: arrivals outside Sift not caught up ({e})")
     stop = time.time() + minutes * 60
     albums = fm.load_json(HEALTH, {}).get("albums", {})
     folders = [path for _, _, path in album_folders(CONF["flac_dest"])]
@@ -1465,15 +1480,15 @@ class Entry:
         self.d["ops"].append(op)
         self.journal()
         try:
-            new = added.add(artist, title, how, dest, mbid=mbid, path=ADDED)
+            new = op["id"] = added.add(artist, title, how, dest, mbid=mbid, path=ADDED)
         except Exception as e:
-            new = False
+            new = None
             log(f"WARNING: {artist} — {title} not put on the Recently added list ({e})")
         if not new:                               # already listed: Undo must leave it there
             self.d["ops"].remove(op)
-            self.journal()
         else:
             ARRIVED.append(dest)
+        self.journal()                            # with its id, so Undo takes off this arrival only
 
     def ledger(self, which, key, value):
         """Set (or with value None, delete) one ledger entry, remembering the first
@@ -1555,7 +1570,7 @@ def undo_ops(ops, failed=None, progress=None):
                 elif os.path.isfile(o["file"]):
                     log(f"left in place, changed since Sift wrote it: {o['file']}")
             elif o["op"] == "added":
-                added.remove(o["dest"], path=ADDED)
+                added.remove(o["dest"], path=ADDED, id=o.get("id"))
             elif o["op"] == "ledger":
                 data = load_record(CONF[o["file"]], {})
                 if o["before"] is None:
